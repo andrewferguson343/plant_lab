@@ -1,9 +1,9 @@
 package dev.plantlab.group;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.sql.Types;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,10 +26,12 @@ public class GroupService {
 	private static final String SELECT = """
 			SELECT g.*,
 			       p1.tag AS parent1_tag, p1.experiment_id AS parent1_experiment_id,
-			       p2.tag AS parent2_tag, p2.experiment_id AS parent2_experiment_id
+			       p2.tag AS parent2_tag, p2.experiment_id AS parent2_experiment_id,
+			       NULLIF(concat_ws(' · ', sl.species, sl.variety, sl.lot_code), '') AS seed_lot_label
 			FROM treatment_group g
 			LEFT JOIN plant p1 ON p1.id = g.parent1_plant_id
 			LEFT JOIN plant p2 ON p2.id = g.parent2_plant_id
+			LEFT JOIN seed_lot sl ON sl.id = g.seed_lot_id
 			""";
 
 	private static final RowMapper<TreatmentGroup> MAPPER = (rs, n) -> new TreatmentGroup(Rows.uuid(rs, "id"),
@@ -38,27 +40,23 @@ public class GroupService {
 			new Stratification(rs.getString("strat_method"), Rows.date(rs, "strat_start"),
 					Rows.integer(rs, "strat_days"), Rows.decimal(rs, "strat_temp_c")),
 			rs.getString("pretreatment"), Rows.date(rs, "sow_date"), Rows.integer(rs, "seeds_sown"),
-			rs.getString("location"), rs.getString("notes"), parent(rs, "parent1"), parent(rs, "parent2"),
+			rs.getString("location"), rs.getString("notes"), ParentResolver.read(rs, "parent1"), ParentResolver.read(rs, "parent2"),
+			Rows.uuid(rs, "seed_lot_id"), rs.getString("seed_lot_label"),
 			Rows.timestamp(rs, "created_at"), Rows.timestamp(rs, "updated_at"));
-
-	private static Parent parent(ResultSet rs, String prefix) throws SQLException {
-		UUID plantId = Rows.uuid(rs, prefix + "_plant_id");
-		String name = rs.getString(prefix + "_name");
-		if (plantId == null && name == null) {
-			return null;
-		}
-		return new Parent(plantId, name, rs.getString(prefix + "_tag"), Rows.uuid(rs, prefix + "_experiment_id"));
-	}
 
 	private final JdbcClient jdbc;
 
 	private final ExperimentService experiments;
 
+	private final ParentResolver parents;
+
 	private final ApplicationEventPublisher events;
 
-	public GroupService(JdbcClient jdbc, ExperimentService experiments, ApplicationEventPublisher events) {
+	public GroupService(JdbcClient jdbc, ExperimentService experiments, ParentResolver parents,
+			ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
 		this.experiments = experiments;
+		this.parents = parents;
 		this.events = events;
 	}
 
@@ -88,40 +86,30 @@ public class GroupService {
 		}
 	}
 
-	/** A parent to store: linked plant (must exist), and a name that defaults to the plant's tag. */
-	private record ResolvedParent(UUID plantId, String name) {
-		static final ResolvedParent NONE = new ResolvedParent(null, null);
-	}
-
-	private ResolvedParent resolve(ParentInput in, String which) {
-		if (in == null) {
-			return ResolvedParent.NONE;
-		}
-		String name = Rows.text(in.name());
-		if (in.plantId() == null) {
-			return name == null ? ResolvedParent.NONE : new ResolvedParent(null, name);
-		}
-		String tag = jdbc.sql("SELECT tag FROM plant WHERE id = :id")
-			.param("id", in.plantId())
-			.query(String.class)
-			.optional()
-			.orElseThrow(() -> ApiException.unprocessable(which + ": plant " + in.plantId() + " does not exist"));
-		return new ResolvedParent(in.plantId(), name == null ? tag : name);
-	}
-
 	@Transactional
 	public TreatmentGroup upsert(UUID id, GroupInput in, String source) {
 		experiments.requireExists(in.experimentId());
 		Stratification s = in.stratification();
-		ResolvedParent p1 = resolve(in.parent1(), "Parent 1");
-		ResolvedParent p2 = resolve(in.parent2(), "Parent 2");
+		ParentResolver.Resolved p1 = parents.resolve(in.parent1(), "Parent 1");
+		ParentResolver.Resolved p2 = parents.resolve(in.parent2(), "Parent 2");
+		if (in.seedLotId() != null && !jdbc.sql("SELECT EXISTS (SELECT 1 FROM seed_lot WHERE id = :id)")
+			.param("id", in.seedLotId())
+			.query(Boolean.class)
+			.single()) {
+			throw ApiException.unprocessable("Seed lot " + in.seedLotId() + " does not exist");
+		}
+		UUID previousLot = jdbc.sql("SELECT seed_lot_id FROM seed_use WHERE group_id = :id")
+			.param("id", id)
+			.query(UUID.class)
+			.optional()
+			.orElse(null);
 		jdbc.sql("""
 				INSERT INTO treatment_group (id, experiment_id, name, is_control, color, species, variety, medium,
 				  strat_method, strat_start, strat_days, strat_temp_c, pretreatment, sow_date, seeds_sown, location, notes,
-				  parent1_plant_id, parent1_name, parent2_plant_id, parent2_name)
+				  parent1_plant_id, parent1_name, parent2_plant_id, parent2_name, seed_lot_id)
 				VALUES (:id, :experimentId, :name, :control, :color, :species, :variety, :medium,
 				  :stratMethod, :stratStart, :stratDays, :stratTemp, :pretreatment, :sowDate, :seedsSown, :location, :notes,
-				  :p1Plant, :p1Name, :p2Plant, :p2Name)
+				  :p1Plant, :p1Name, :p2Plant, :p2Name, :seedLot)
 				ON CONFLICT (id) DO UPDATE SET
 				  experiment_id = EXCLUDED.experiment_id, name = EXCLUDED.name, is_control = EXCLUDED.is_control,
 				  color = EXCLUDED.color, species = EXCLUDED.species, variety = EXCLUDED.variety, medium = EXCLUDED.medium,
@@ -130,7 +118,7 @@ public class GroupService {
 				  seeds_sown = EXCLUDED.seeds_sown, location = EXCLUDED.location, notes = EXCLUDED.notes,
 				  parent1_plant_id = EXCLUDED.parent1_plant_id, parent1_name = EXCLUDED.parent1_name,
 				  parent2_plant_id = EXCLUDED.parent2_plant_id, parent2_name = EXCLUDED.parent2_name,
-				  updated_at = now()
+				  seed_lot_id = EXCLUDED.seed_lot_id, updated_at = now()
 				""")
 			.param("id", id)
 			.param("experimentId", in.experimentId())
@@ -153,14 +141,49 @@ public class GroupService {
 			.param("p1Name", p1.name(), Types.VARCHAR)
 			.param("p2Plant", p2.plantId(), Types.OTHER)
 			.param("p2Name", p2.name(), Types.VARCHAR)
+			.param("seedLot", in.seedLotId(), Types.OTHER)
 			.update();
+		syncSeedUse(id, in);
 		events.publishEvent(ChangeEvent.upsert("group", id, in.experimentId(), source));
+		// Stock on hand moved for the lot sown from now, and for the one it used to come from.
+		for (UUID lot : new LinkedHashSet<>(Arrays.asList(previousLot, in.seedLotId()))) {
+			if (lot != null) {
+				events.publishEvent(ChangeEvent.upsert("seedlot", lot, null, source));
+			}
+		}
 		return find(id).orElseThrow();
+	}
+
+	/**
+	 * Records this group's sowing against its seed lot, or forgets it if the group no longer names one.
+	 * Keyed by group id, so re-saving (or restoring a deleted group) never counts its seeds twice.
+	 */
+	private void syncSeedUse(UUID id, GroupInput in) {
+		if (in.seedLotId() == null) {
+			jdbc.sql("DELETE FROM seed_use WHERE group_id = :id").param("id", id).update();
+			return;
+		}
+		jdbc.sql("""
+				INSERT INTO seed_use (group_id, seed_lot_id, experiment_id, experiment_name, group_name, seeds, sown_on)
+				SELECT :id, :lot, e.id, e.name, :groupName, :seeds, :sownOn FROM experiment e WHERE e.id = :experimentId
+				ON CONFLICT (group_id) DO UPDATE SET
+				  seed_lot_id = EXCLUDED.seed_lot_id, experiment_id = EXCLUDED.experiment_id,
+				  experiment_name = EXCLUDED.experiment_name, group_name = EXCLUDED.group_name,
+				  seeds = EXCLUDED.seeds, sown_on = EXCLUDED.sown_on, updated_at = now()
+				""")
+			.param("id", id)
+			.param("lot", in.seedLotId())
+			.param("groupName", in.name().strip())
+			.param("seeds", in.seedsSown() == null ? 0 : in.seedsSown())
+			.param("sownOn", in.sowDate(), Types.DATE)
+			.param("experimentId", in.experimentId())
+			.update();
 	}
 
 	/**
 	 * Deletes the group and, by cascade, its plants, the log entries about it, and its counts in
 	 * experiment-wide log entries. Groups elsewhere that used its plants as parents keep the names.
+	 * Seeds it sowed from a lot stay used: the sowing history outlives the group.
 	 */
 	@Transactional
 	public void delete(UUID id, String source) {

@@ -1,7 +1,18 @@
 # Plant lab
 
-Tracks seed and plant experiments: treatment groups (medium, stratification, seeds sown), a lab log
-of counts, conditions, notes and photos, and germination curves per group.
+Tracks seed and plant experiments: treatment groups (medium, stratification, seeds sown, hybrid
+parents), a lab log of counts, conditions, notes and photos, and germination curves per group.
+
+Three sections:
+
+- **Experiments** (`#`): every experiment in one table with its germination rollup; click through
+  to the detail page (`#e-<id>`).
+- **Seeds** (`#seeds`): seed lots (packets, jars, your own harvests). A treatment group can name the
+  lot it sowed from, and for lots counted in seeds, stock on hand goes down by itself. The sowing
+  history is a ledger (`seed_use`) keyed by group, so re-saving a group never double-counts, and it
+  outlives deleted groups and experiments. Editing "on hand" is a recount.
+- **Plants** (`#plants`): every tracked plant, in an experiment or not (bought plants, cuttings,
+  keepers), with species, location and where it came from.
 
 Spring Boot 4 (Java 25) + Postgres 17 + Flyway. The UI is one static page,
 `api/src/main/resources/static/index.html`, served by the API.
@@ -9,7 +20,7 @@ Spring Boot 4 (Java 25) + Postgres 17 + Flyway. The UI is one static page,
 ```
 api/
   src/main/java/dev/plantlab/
-    experiment/ group/ plant/ observation/ photo/   one package per resource
+    experiment/ group/ plant/ observation/ photo/ seed/   one package per resource
     events/      live sync over server-sent events
     config/      settings + basic auth / CSRF guard
   src/main/resources/
@@ -76,9 +87,12 @@ All writes are idempotent upserts keyed by client-generated UUIDs and need an `X
 | GET | `/api/experiments` | list, with `lastActivityAt` and a `summary` rollup (view `experiment_summary`) |
 | PUT / DELETE | `/api/experiments/{id}` | delete cascades to everything below |
 | GET | `/api/experiments/{id}/groups` | |
-| PUT / DELETE | `/api/groups/{id}` | |
+| PUT / DELETE | `/api/groups/{id}` | `seedLotId` links the lot it sowed from and records the sowing |
 | GET | `/api/experiments/{id}/plants` | |
-| PUT / DELETE | `/api/plants/{id}` | |
+| GET | `/api/plants` | every plant, with experiment, group and seed-lot context |
+| PUT / DELETE | `/api/plants/{id}` | `experimentId` optional; a plant with log entries can't leave its experiment |
+| GET | `/api/seed-lots` | with `onHand`, `seedsUsed` and the sowing history (`uses`) |
+| PUT / DELETE | `/api/seed-lots/{id}` | PUT takes `onHand` as counted now; delete drops its history |
 | GET | `/api/experiments/{id}/observations` | log entries with counts and photo ids |
 | PUT / DELETE | `/api/observations/{id}` | |
 | POST | `/api/photos` | raw image body; JPEG, PNG, WebP or GIF, sniffed from the bytes |

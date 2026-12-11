@@ -81,6 +81,11 @@ public class ExperimentService {
 			.param("endDate", in.endDate(), Types.DATE)
 			.param("notes", Rows.text(in.notes()), Types.VARCHAR)
 			.update();
+		// Keep the experiment name in seed-lot sowing history current (it is a snapshot for after deletes).
+		jdbc.sql("UPDATE seed_use SET experiment_name = :name WHERE experiment_id = :id")
+			.param("name", in.name().strip())
+			.param("id", id)
+			.update();
 		events.publishEvent(ChangeEvent.upsert("experiment", id, id, source));
 		return find(id).orElseThrow();
 	}

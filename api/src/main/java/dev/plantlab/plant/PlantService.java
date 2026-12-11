@@ -10,6 +10,7 @@ import dev.plantlab.common.Rows;
 import dev.plantlab.events.ChangeEvent;
 import dev.plantlab.experiment.ExperimentService;
 import dev.plantlab.group.GroupService;
+import dev.plantlab.seed.SeedLotService;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.RowMapper;
@@ -20,10 +21,23 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PlantService {
 
+	private static final String SELECT = """
+			SELECT p.*, e.name AS experiment_name, g.name AS group_name, g.species AS group_species,
+			       g.variety AS group_variety,
+			       NULLIF(concat_ws(' · ', sl.species, sl.variety, sl.lot_code), '') AS seed_lot_label
+			FROM plant p
+			LEFT JOIN experiment e ON e.id = p.experiment_id
+			LEFT JOIN treatment_group g ON g.id = p.group_id
+			LEFT JOIN seed_lot sl ON sl.id = p.seed_lot_id
+			""";
+
 	private static final RowMapper<Plant> MAPPER = (rs, n) -> new Plant(Rows.uuid(rs, "id"),
 			Rows.uuid(rs, "experiment_id"), Rows.uuid(rs, "group_id"), rs.getString("tag"), rs.getString("status"),
-			Rows.date(rs, "since"), rs.getString("notes"), Rows.timestamp(rs, "created_at"),
-			Rows.timestamp(rs, "updated_at"));
+			Rows.date(rs, "since"), rs.getString("notes"), rs.getString("species"), rs.getString("variety"),
+			rs.getString("location"), rs.getString("source"), Rows.date(rs, "acquired_on"),
+			Rows.uuid(rs, "seed_lot_id"), rs.getString("experiment_name"), rs.getString("group_name"),
+			rs.getString("group_species"), rs.getString("group_variety"), rs.getString("seed_lot_label"),
+			Rows.timestamp(rs, "created_at"), Rows.timestamp(rs, "updated_at"));
 
 	private final JdbcClient jdbc;
 
@@ -31,30 +45,33 @@ public class PlantService {
 
 	private final GroupService groups;
 
+	private final SeedLotService seedLots;
+
 	private final ApplicationEventPublisher events;
 
-	public PlantService(JdbcClient jdbc, ExperimentService experiments, GroupService groups,
+	public PlantService(JdbcClient jdbc, ExperimentService experiments, GroupService groups, SeedLotService seedLots,
 			ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
 		this.experiments = experiments;
 		this.groups = groups;
+		this.seedLots = seedLots;
 		this.events = events;
 	}
 
 	public List<Plant> listByExperiment(UUID experimentId) {
-		return jdbc.sql("SELECT * FROM plant WHERE experiment_id = :e ORDER BY tag")
+		return jdbc.sql(SELECT + " WHERE p.experiment_id = :e ORDER BY p.tag")
 			.param("e", experimentId)
 			.query(MAPPER)
 			.list();
 	}
 
-	/** Every tracked plant, across experiments: the pool hybrid parents are picked from. */
+	/** Every tracked plant, in experiments or not: the inventory, and the pool hybrid parents come from. */
 	public List<Plant> listAll() {
-		return jdbc.sql("SELECT * FROM plant ORDER BY tag").query(MAPPER).list();
+		return jdbc.sql(SELECT + " ORDER BY p.tag").query(MAPPER).list();
 	}
 
 	public Optional<Plant> find(UUID id) {
-		return jdbc.sql("SELECT * FROM plant WHERE id = :id").param("id", id).query(MAPPER).optional();
+		return jdbc.sql(SELECT + " WHERE p.id = :id").param("id", id).query(MAPPER).optional();
 	}
 
 	public void requireInExperiment(UUID experimentId, UUID plantId) {
@@ -70,36 +87,76 @@ public class PlantService {
 
 	@Transactional
 	public Plant upsert(UUID id, PlantInput in, String source) {
-		experiments.requireExists(in.experimentId());
+		if (in.experimentId() != null) {
+			experiments.requireExists(in.experimentId());
+		}
 		if (in.groupId() != null) {
+			if (in.experimentId() == null) {
+				throw ApiException.unprocessable("A plant in a group must be in that group's experiment");
+			}
 			groups.requireInExperiment(in.experimentId(), List.of(in.groupId()));
 		}
+		if (in.seedLotId() != null) {
+			seedLots.requireExists(in.seedLotId());
+		}
+		// Moving a plant out of its experiment would strand the log entries written about it there.
+		List<UUID> previous = jdbc.sql("SELECT experiment_id FROM plant WHERE id = :id")
+			.param("id", id)
+			.query((rs, n) -> Rows.uuid(rs, "experiment_id"))
+			.list();
+		UUID oldExperiment = previous.isEmpty() ? null : previous.getFirst();
+		if (oldExperiment != null && !oldExperiment.equals(in.experimentId())) {
+			long logs = jdbc.sql("SELECT count(*) FROM observation WHERE plant_id = :id")
+				.param("id", id)
+				.query(Long.class)
+				.single();
+			if (logs > 0) {
+				throw ApiException.unprocessable("This plant has " + logs + " log entr" + (logs == 1 ? "y" : "ies")
+						+ " in its experiment. Delete or reassign them before moving it out.");
+			}
+		}
 		jdbc.sql("""
-				INSERT INTO plant (id, experiment_id, group_id, tag, status, since, notes)
-				VALUES (:id, :experimentId, :groupId, :tag, :status, :since, :notes)
+				INSERT INTO plant (id, experiment_id, group_id, tag, status, since, notes, species, variety, location,
+				  source, acquired_on, seed_lot_id)
+				VALUES (:id, :experimentId, :groupId, :tag, :status, :since, :notes, :species, :variety, :location,
+				  :source, :acquiredOn, :seedLot)
 				ON CONFLICT (id) DO UPDATE SET
 				  experiment_id = EXCLUDED.experiment_id, group_id = EXCLUDED.group_id, tag = EXCLUDED.tag,
-				  status = EXCLUDED.status, since = EXCLUDED.since, notes = EXCLUDED.notes, updated_at = now()
+				  status = EXCLUDED.status, since = EXCLUDED.since, notes = EXCLUDED.notes, species = EXCLUDED.species,
+				  variety = EXCLUDED.variety, location = EXCLUDED.location, source = EXCLUDED.source,
+				  acquired_on = EXCLUDED.acquired_on, seed_lot_id = EXCLUDED.seed_lot_id, updated_at = now()
 				""")
 			.param("id", id)
-			.param("experimentId", in.experimentId())
+			.param("experimentId", in.experimentId(), Types.OTHER)
 			.param("groupId", in.groupId(), Types.OTHER)
 			.param("tag", in.tag().strip())
 			.param("status", in.status())
 			.param("since", in.since(), Types.DATE)
 			.param("notes", Rows.text(in.notes()), Types.VARCHAR)
+			.param("species", Rows.text(in.species()), Types.VARCHAR)
+			.param("variety", Rows.text(in.variety()), Types.VARCHAR)
+			.param("location", Rows.text(in.location()), Types.VARCHAR)
+			.param("source", Rows.text(in.source()), Types.VARCHAR)
+			.param("acquiredOn", in.acquiredOn(), Types.DATE)
+			.param("seedLot", in.seedLotId(), Types.OTHER)
 			.update();
 		events.publishEvent(ChangeEvent.upsert("plant", id, in.experimentId(), source));
+		if (oldExperiment != null && !oldExperiment.equals(in.experimentId())) {
+			events.publishEvent(ChangeEvent.delete("plant", id, oldExperiment, source));
+		}
 		return find(id).orElseThrow();
 	}
 
 	@Transactional
 	public void delete(UUID id, String source) {
-		jdbc.sql("DELETE FROM plant WHERE id = :id RETURNING experiment_id")
+		// experiment_id may be null (inventory-only plant), so read rows rather than an Optional value.
+		List<UUID> deleted = jdbc.sql("DELETE FROM plant WHERE id = :id RETURNING experiment_id")
 			.param("id", id)
-			.query(UUID.class)
-			.optional()
-			.ifPresent(experimentId -> events.publishEvent(ChangeEvent.delete("plant", id, experimentId, source)));
+			.query((rs, n) -> Rows.uuid(rs, "experiment_id"))
+			.list();
+		if (!deleted.isEmpty()) {
+			events.publishEvent(ChangeEvent.delete("plant", id, deleted.getFirst(), source));
+		}
 	}
 
 }

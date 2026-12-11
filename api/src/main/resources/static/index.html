@@ -57,8 +57,18 @@ legend select{min-height:32px;padding:2px 8px;width:auto;font-size:14px}
 .brand{display:flex;align-items:center;gap:8px;font:700 20px var(--serif)}
 .brand svg{width:26px;height:26px}
 .brand{color:inherit;text-decoration:none}
-.crumb{color:var(--band-mut);text-decoration:none;font-weight:600;min-height:40px;display:inline-flex;align-items:center;padding:0 4px}
-.crumb:hover{color:#fff}
+.nav{display:flex;gap:2px}
+.nav a{color:var(--band-mut);text-decoration:none;font-weight:600;min-height:40px;display:inline-flex;align-items:center;padding:0 12px;border-radius:8px}
+.nav a:hover{color:#fff}
+.nav a[aria-current=page]{color:#fff;background:#ffffff1a}
+@media(max-width:600px){.nav a{padding:0 7px;font-size:14px}}
+.xt button.link{font-weight:700;color:inherit;padding:0;min-height:0;text-align:start;font-size:inherit}
+.xt button.link:hover{text-decoration:underline}
+.uses{list-style:none;padding:0;margin:0;display:grid;gap:6px;font-size:14px}
+.uses a{color:inherit;font-weight:600}
+.usesh{font-size:15px;margin:4px 0 0}
+.status.gone{opacity:.6}
+.hint.stale{color:var(--warn)}
 
 /* experiments table */
 .lbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
@@ -210,7 +220,7 @@ dialog footer .danger{margin-right:auto}
 <body>
 <header class="top">
   <a class="brand" href="#" aria-label="Plant lab: all experiments"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29V15" stroke="#c4ef4f" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M16 16C16 9 11 5 4 5c0 7 5 11 12 11Z" fill="#c4ef4f"/><path d="M16 19c0-6 4-10 12-10 0 6-5 10-12 10Z" fill="#8fc23a"/></svg>Plant lab</a>
-  <a class="crumb" href="#" id="crumb" hidden>← All experiments</a>
+  <nav class="nav" aria-label="Sections"><a href="#" id="navExp">Experiments</a><a href="#seeds" id="navSeeds">Seeds</a><a href="#plants" id="navPlants">Plants</a></nav>
   <span class="grow"></span>
   <span id="sync" class="sync">Opening</span>
   <button id="btnExport" data-act="export" class="ghost" hidden>Export</button>
@@ -281,6 +291,69 @@ dialog footer .danger{margin-right:auto}
     </section>
   </div>
 
+  <div id="seedView" hidden>
+    <section class="band dark">
+      <div class="wrap">
+        <div class="head" style="margin:0">
+          <div><h1>Seed inventory</h1><p class="mut" id="ssub" style="margin-top:10px"></p></div>
+          <button class="pri" data-act="newlot">Add seed lot</button>
+        </div>
+        <div class="figs" id="sfigs"></div>
+      </div>
+    </section>
+    <section class="band">
+      <div class="wrap">
+        <div class="lbar">
+          <div class="tabs" id="stabs" role="tablist" aria-label="Filter seed lots"></div>
+          <input id="sq" type="search" placeholder="Search species, variety, source, storage" aria-label="Search seed lots">
+        </div>
+        <div class="scroll"><table class="stack xt" id="st">
+          <thead><tr>
+            <th><button class="sort" data-sort="species">Seed</button></th>
+            <th><button class="sort" data-sort="onhand">On hand</button></th>
+            <th><button class="sort" data-sort="year">Harvest</button></th>
+            <th><button class="sort" data-sort="germ">Germ test</button></th>
+            <th>Stratification</th>
+            <th><button class="sort" data-sort="used">Sown so far</button></th>
+            <th>Storage</th>
+          </tr></thead>
+          <tbody id="sbody"></tbody>
+        </table></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="plantView" hidden>
+    <section class="band dark">
+      <div class="wrap">
+        <div class="head" style="margin:0">
+          <div><h1>Plants</h1><p class="mut" id="psub" style="margin-top:10px"></p></div>
+          <button class="pri" data-act="newinvplant">Add plant</button>
+        </div>
+        <div class="figs" id="pfigs"></div>
+      </div>
+    </section>
+    <section class="band">
+      <div class="wrap">
+        <div class="lbar">
+          <div class="tabs" id="ptabs" role="tablist" aria-label="Filter plants"></div>
+          <input id="pq" type="search" placeholder="Search tag, species, location, experiment" aria-label="Search plants">
+        </div>
+        <div class="scroll"><table class="stack xt" id="pt">
+          <thead><tr>
+            <th><button class="sort" data-sort="tag">Plant</button></th>
+            <th><button class="sort" data-sort="status">Status</button></th>
+            <th><button class="sort" data-sort="exp">Experiment</button></th>
+            <th><button class="sort" data-sort="loc">Location</button></th>
+            <th><button class="sort" data-sort="since">Since</button></th>
+            <th>Came from</th>
+          </tr></thead>
+          <tbody id="pbody"></tbody>
+        </table></div>
+      </div>
+    </section>
+  </div>
+
   <div id="exp" hidden>
     <section class="band dark hero">
       <div class="wrap">
@@ -324,7 +397,7 @@ dialog footer .danger{margin-right:auto}
         </div>
         <div>
           <div class="head"><h2>Plants</h2><button data-act="addplant">Add plant</button></div>
-          <div id="plants"></div>
+          <div id="expPlants"></div>
         </div>
       </div>
     </section>
@@ -356,6 +429,8 @@ dialog footer .danger{margin-right:auto}
     <label>Colour<span class="sw" id="gColors"></span></label>
   </div>
   <label class="chk"><input type="checkbox" id="gCtrl"> This is the control group</label>
+  <label>Seed lot from inventory<select id="gLot"></select></label>
+  <p class="hint" id="gLotHint" style="margin-top:-6px"></p>
   <div class="two">
     <label>Species<input id="gSpecies" placeholder="e.g. Asclepias tuberosa"></label>
     <label>Variety or seed source<input id="gVar" placeholder="e.g. Prairie Moon, lot 2025"></label>
@@ -423,14 +498,83 @@ dialog footer .danger{margin-right:auto}
   <h2 id="plTitle">Add plant</h2>
   <div class="two">
     <label>Tag or name<input id="pTag" required maxlength="60" placeholder="e.g. T2-04"></label>
+    <label>Status<select id="pStatus"><option value="seedling">Seedling</option><option value="growing">Growing</option><option value="transplanted">Transplanted</option><option value="flowering">Flowering</option><option value="fruiting">Fruiting</option><option value="dormant">Dormant</option><option value="died">Died</option><option value="gave-away">Gave away</option></select></label>
+  </div>
+  <div class="two">
+    <label>Experiment<select id="pExp"></select></label>
     <label>Group<select id="pGrp"></select></label>
   </div>
   <div class="two">
-    <label>Status<select id="pStatus"><option value="seedling">Seedling</option><option value="growing">Growing</option><option value="transplanted">Transplanted</option><option value="flowering">Flowering</option><option value="fruiting">Fruiting</option><option value="dormant">Dormant</option><option value="died">Died</option><option value="gave-away">Gave away</option></select></label>
-    <label>Since<input id="pSince" type="date"></label>
+    <label>Species<input id="pSpecies" maxlength="200" placeholder="Blank uses the group's species"></label>
+    <label>Variety<input id="pVar" maxlength="200"></label>
   </div>
+  <div class="two">
+    <label>Status since<input id="pSince" type="date"></label>
+    <label>Location<input id="pLoc" maxlength="300" placeholder="e.g. South bed, pot 12"></label>
+  </div>
+  <div class="two">
+    <label>Came from<input id="pSource" maxlength="200" placeholder="e.g. Nursery, cutting from AT-07"></label>
+    <label>Acquired<input id="pAcq" type="date"></label>
+  </div>
+  <label>Seed lot<select id="pLot"></select></label>
   <label>Notes<textarea id="pNotes" rows="2"></textarea></label>
   <footer><button type="button" class="ghost danger" id="pDel" hidden>Delete plant</button><button type="button" data-close>Cancel</button><button class="pri" type="submit">Save</button></footer>
+</form></dialog>
+
+<!-- seed lot -->
+<dialog id="dlgLot"><form id="fLot">
+  <h2 id="lotTitle">New seed lot</h2>
+  <div class="two">
+    <label>Species<input id="sSpecies" required maxlength="200" placeholder="e.g. Asclepias tuberosa"></label>
+    <label>Variety<input id="sVar" maxlength="200" placeholder="e.g. Hello Yellow"></label>
+  </div>
+  <div class="two">
+    <label>On hand<input id="sQty" type="number" min="0" step="any" required inputmode="decimal"></label>
+    <label>Counted in<select id="sUnit"><option value="seeds">Seeds</option><option value="grams">Grams</option><option value="packets">Packets</option><option value="pods">Pods</option><option value="heads">Seed heads</option></select></label>
+  </div>
+  <p class="hint" id="sQtyHint" style="margin-top:-6px"></p>
+  <div class="two">
+    <label>Warn at or below<input id="sLow" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
+    <label>Storage<input id="sStore" maxlength="200" placeholder="e.g. Fridge, jar 3"></label>
+  </div>
+  <div class="two">
+    <label>Source<select id="sSrcType"><option value="">Not set</option><option value="purchased">Purchased</option><option value="saved">Saved myself</option><option value="trade">Trade or gift</option><option value="wild">Wild-collected</option><option value="other">Other</option></select></label>
+    <label>Supplier or where from<input id="sSource" maxlength="200" placeholder="e.g. Prairie Moon"></label>
+  </div>
+  <div class="two">
+    <label>Lot code<input id="sCode" maxlength="60"></label>
+    <label>Harvest year<input id="sYear" type="number" min="1900" max="2200" inputmode="numeric"></label>
+  </div>
+  <div class="two">
+    <label>Acquired<input id="sAcq" type="date"></label>
+    <span></span>
+  </div>
+  <fieldset><legend>Germination test</legend>
+    <div class="two">
+      <label>Result (%)<input id="sGerm" type="number" min="0" max="100" step="0.1" inputmode="decimal"></label>
+      <label>Tested on<input id="sGermOn" type="date"></label>
+    </div>
+  </fieldset>
+  <fieldset><legend>Recommended stratification</legend>
+    <div class="two">
+      <label>Method<select id="sMethod"></select></label>
+      <label>Length (days)<input id="sSDays" type="number" min="0" inputmode="numeric"></label>
+    </div>
+    <div class="two">
+      <label>Temperature (<span class="u">°F</span>)<input id="sSTemp" type="number" step="0.1" inputmode="decimal"></label>
+      <span></span>
+    </div>
+  </fieldset>
+  <fieldset><legend>Parents, if this lot is from a cross</legend>
+    <div class="two">
+      <label>Parent 1 (seed)<input id="sP1" list="plantPicks" autocomplete="off" placeholder="Tracked plant or any name"></label>
+      <label>Parent 2 (pollen)<input id="sP2" list="plantPicks" autocomplete="off" placeholder="Tracked plant or any name"></label>
+    </div>
+  </fieldset>
+  <label>Notes<textarea id="sNotes" rows="2"></textarea></label>
+  <label class="chk"><input type="checkbox" id="sArch"> Archived: used up or discarded, history kept</label>
+  <div id="sUses"></div>
+  <footer><button type="button" class="ghost danger" id="sDel" hidden>Delete lot</button><button type="button" data-close>Cancel</button><button class="pri" type="submit">Save</button></footer>
 </form></dialog>
 
 <!-- confirm -->
@@ -479,15 +623,15 @@ const fromC=c=>c==null?null:unit==='F'?r1(c*9/5+32):r1(c);
 const fmtT=c=>c==null?'':`${Math.round(fromC(c))}°${unit}`;
 function setUnit(u){
   const old=unit;unit=u;try{localStorage.setItem('pl.unit',u)}catch{}
-  for(const id of ['#lT','#gSTemp']){const el=$(id);const v=num(el.value);if(v!=null&&old!==u)el.value=u==='C'?r1((v-32)*5/9):r1(v*9/5+32)}
+  for(const id of ['#lT','#gSTemp','#sSTemp']){const el=$(id);const v=num(el.value);if(v!=null&&old!==u)el.value=u==='C'?r1((v-32)*5/9):r1(v*9/5+32)}
   document.querySelectorAll('.u').forEach(e=>e.textContent='°'+u);
   $('#lUnit').value=u;$('#gUnit').value=u;
   render();
 }
 
-const KINDS={exp:'experiments',grp:'groups',plant:'plants',log:'observations'};
-const S={exp:new Map(),grp:new Map(),plant:new Map(),log:new Map()};
-const loaded={exp:false};
+const KINDS={exp:'experiments',grp:'groups',plant:'plants',log:'observations',lot:'seed-lots',inv:'plants'};
+const S={exp:new Map(),grp:new Map(),plant:new Map(),log:new Map(),lot:new Map(),inv:new Map()};
+const loaded={exp:false,lot:false,inv:false};
 const PLANT_STATUS={seedling:'Seedling',growing:'Growing',transplanted:'Transplanted',flowering:'Flowering',fruiting:'Fruiting',dormant:'Dormant',died:'Died','gave-away':'Gave away'};
 const STATUS={planning:'Planning',active:'Running',done:'Finished'};
 const METHOD={none:'None','cold-moist':'Cold-moist','warm-moist':'Warm-moist','warm-cold':'Warm then cold','cold-dry':'Cold-dry',outdoor:'Outdoor / winter sown',other:'Other'};
@@ -502,8 +646,15 @@ const parTo=p=>p&&(p.plant||nz(p.name))?{plantId:p.plant||null,name:nz(p.name)}:
 const fromApi={
   exp:e=>({id:e.id,name:e.name,hyp:e.hypothesis||'',status:e.status,start:e.startDate,end:e.endDate,notes:e.notes||'',createdAt:T(e.createdAt),updatedAt:T(e.updatedAt),last:T(e.lastActivityAt),sum:e.summary||{}}),
   grp:g=>{const s=g.stratification||{};return {id:g.id,exp:g.experimentId,name:g.name,control:g.control,color:g.color,species:g.species||'',variety:g.variety||'',medium:g.medium||'',
-    strat:{method:s.method||'none',start:s.startDate||null,days:s.days??null,temp:s.tempC??null},pre:g.pretreatment||'',sow:g.sowDate,sown:g.seedsSown,loc:g.location||'',notes:g.notes||'',p1:parFrom(g.parent1),p2:parFrom(g.parent2),createdAt:T(g.createdAt),updatedAt:T(g.updatedAt)}},
-  plant:p=>({id:p.id,exp:p.experimentId,grp:p.groupId,tag:p.tag,status:p.status,since:p.since,notes:p.notes||'',createdAt:T(p.createdAt),updatedAt:T(p.updatedAt)}),
+    strat:{method:s.method||'none',start:s.startDate||null,days:s.days??null,temp:s.tempC??null},pre:g.pretreatment||'',sow:g.sowDate,sown:g.seedsSown,loc:g.location||'',notes:g.notes||'',p1:parFrom(g.parent1),p2:parFrom(g.parent2),lot:g.seedLotId||null,lotLabel:g.seedLotLabel||'',createdAt:T(g.createdAt),updatedAt:T(g.updatedAt)}},
+  plant:p=>({id:p.id,exp:p.experimentId||null,grp:p.groupId||null,tag:p.tag,status:p.status,since:p.since,notes:p.notes||'',
+    species:p.species||'',variety:p.variety||'',loc:p.location||'',source:p.source||'',acq:p.acquiredOn||null,lot:p.seedLotId||null,
+    expName:p.experimentName||'',grpName:p.groupName||'',grpSpecies:p.groupSpecies||'',grpVariety:p.groupVariety||'',lotLabel:p.seedLotLabel||'',
+    createdAt:T(p.createdAt),updatedAt:T(p.updatedAt)}),
+  lot:l=>{const s=l.stratification||{};return {id:l.id,species:l.species,variety:l.variety||'',srcType:l.sourceType||'',source:l.source||'',code:l.lotCode||'',
+    acquired:l.acquiredOn||null,year:l.harvestYear??null,onHand:l.onHand,unit:l.unit,low:l.lowStockAt??null,germ:l.germTestPct??null,germOn:l.germTestedOn||null,
+    strat:{method:s.method||'none',days:s.days??null,temp:s.tempC??null},storage:l.storage||'',p1:parFrom(l.parent1),p2:parFrom(l.parent2),
+    archived:!!l.archived,notes:l.notes||'',used:l.seedsUsed||0,times:l.timesUsed||0,uses:l.uses||[],createdAt:T(l.createdAt),updatedAt:T(l.updatedAt)}},
   log:o=>{const v=o.environment||{},env={};
     if(v.tempC!=null)env.t=v.tempC;if(v.humidityPct!=null)env.rh=v.humidityPct;if(v.lightHours!=null)env.light=v.lightHours;if(v.moisture)env.moist=v.moisture;
     return {id:o.id,exp:o.experimentId,date:o.observedOn,grp:o.groupId,plant:o.plantId,
@@ -514,13 +665,20 @@ const toApi={
   exp:d=>({name:d.name,hypothesis:nz(d.hyp),status:d.status,startDate:d.start||null,endDate:d.end||null,notes:nz(d.notes)}),
   grp:d=>({experimentId:d.exp,name:d.name,control:!!d.control,color:d.color??0,species:nz(d.species),variety:nz(d.variety),medium:nz(d.medium),
     stratification:{method:d.strat?.method||'none',startDate:d.strat?.start||null,days:d.strat?.days??null,tempC:d.strat?.temp??null},
-    pretreatment:nz(d.pre),sowDate:d.sow||null,seedsSown:d.sown??null,location:nz(d.loc),notes:nz(d.notes),parent1:parTo(d.p1),parent2:parTo(d.p2)}),
-  plant:d=>({experimentId:d.exp,groupId:d.grp||null,tag:d.tag,status:d.status,since:d.since||null,notes:nz(d.notes)}),
+    pretreatment:nz(d.pre),sowDate:d.sow||null,seedsSown:d.sown??null,location:nz(d.loc),notes:nz(d.notes),parent1:parTo(d.p1),parent2:parTo(d.p2),seedLotId:d.lot||null}),
+  plant:d=>({experimentId:d.exp||null,groupId:d.exp?d.grp||null:null,tag:d.tag,status:d.status,since:d.since||null,notes:nz(d.notes),
+    species:nz(d.species),variety:nz(d.variety),location:nz(d.loc),source:nz(d.source),acquiredOn:d.acq||null,seedLotId:d.lot||null}),
+  lot:d=>({species:d.species,variety:nz(d.variety),sourceType:d.srcType||null,source:nz(d.source),lotCode:nz(d.code),acquiredOn:d.acquired||null,
+    harvestYear:d.year??null,onHand:d.onHand??0,unit:d.unit||'seeds',lowStockAt:d.low??null,germTestPct:d.germ??null,germTestedOn:d.germOn||null,
+    stratification:{method:d.strat?.method||'none',startDate:null,days:d.strat?.days??null,tempC:d.strat?.temp??null},
+    storage:nz(d.storage),parent1:parTo(d.p1),parent2:parTo(d.p2),archived:!!d.archived,notes:nz(d.notes)}),
   log:d=>{const v=d.env||{};return {experimentId:d.exp,observedOn:d.date,groupId:d.grp||null,plantId:d.plant||null,
     counts:Object.entries(d.counts||{}).map(([groupId,c])=>({groupId,sprouted:c.g??null,alive:c.a??null})),
     environment:Object.keys(v).length?{tempC:v.t??null,humidityPct:v.rh??null,lightHours:v.light??null,moisture:v.moist||null}:null,
     note:nz(d.note),photoIds:d.photos||[]}}
 };
+
+fromApi.inv=fromApi.plant;toApi.inv=toApi.plant;
 
 /* ---------- API ---------- */
 async function api(method,url,body,headers={}){
@@ -572,6 +730,17 @@ async function loadExp(id){
   }catch{if(cur===id&&expLoaded!==id)toast("Couldn't load this experiment. It will retry when the connection is back.")}
   finally{if(expLoading===id)expLoading=null;schedule()}
 }
+/* Inventory lists load on demand: one request in flight per kind, errors remembered so render doesn't spin. */
+const loading={},loadFail={};
+function loadKind(k,url){
+  return loading[k]||=(async()=>{
+    try{S[k]=toMap(k,await api('GET',url));loaded[k]=true;loadFail[k]=false}
+    catch{loadFail[k]=true}
+    finally{loading[k]=null;schedule()}
+  })();
+}
+const loadLots=()=>loadKind('lot','/api/seed-lots');
+const loadInv=()=>loadKind('inv','/api/plants');
 async function pool(tasks,n=4){let i=0;await Promise.all(Array.from({length:Math.min(n,tasks.length)},async()=>{while(i<tasks.length){await tasks[i++]()}}))}
 
 /* ---------- toast ---------- */
@@ -628,7 +797,7 @@ function strat(s){
 
 /* ---------- render ---------- */
 let raf=0;const schedule=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
-function show(id){for(const s of ['#gate','#empty','#list','#exp'])$(s).hidden=s!==id}
+function show(id){for(const s of ['#gate','#empty','#list','#seedView','#plantView','#exp'])$(s).hidden=s!==id}
 function syncUI(){
   let t,c;
   if(inflight){t='Saving';c='#f0c64a'}
@@ -712,12 +881,138 @@ $('#xbody').addEventListener('click',ev=>{
   const tr=ev.target.closest('tr[data-id]');if(tr)location.hash='e-'+tr.dataset.id;
 });
 
+/* ---------- shared table plumbing for the inventory views ---------- */
+function viewState(key,def){
+  const st={...def};try{Object.assign(st,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
+  st.save=()=>{try{localStorage.setItem(key,JSON.stringify({status:st.status,q:st.q,sort:st.sort,dir:st.dir}))}catch{}};
+  return st;
+}
+function wireTable(st,{tabs,q,table,body,ascKeys,draw,openRow}){
+  $(q).value=st.q;
+  $(q).addEventListener('input',ev=>{st.q=ev.target.value;st.save();draw()});
+  $(tabs).addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;st.status=b.dataset.tab;st.save();draw()});
+  $(table).querySelector('thead').addEventListener('click',ev=>{
+    const b=ev.target.closest('[data-sort]');if(!b)return;const k=b.dataset.sort;
+    if(st.sort===k)st.dir=-st.dir;else{st.sort=k;st.dir=ascKeys.includes(k)?1:-1}
+    st.save();draw();
+  });
+  $(body).addEventListener('click',ev=>{if(ev.target.closest('a,button'))return;const tr=ev.target.closest('tr[data-id]');if(tr)openRow(tr.dataset.id)});
+}
+function drawChrome(st,{tabs,table,figs,figEl,tabDefs,counts}){
+  $(figEl).innerHTML=figs.map(([v,l])=>`<div class="fig"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  $(tabs).innerHTML=tabDefs.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${st.status===k}">${l}<span>${counts[k]||0}</span></button>`).join('');
+  for(const th of document.querySelectorAll(table+' th')){const b=th.querySelector('[data-sort]');
+    if(b&&b.dataset.sort===st.sort)th.setAttribute('aria-sort',st.dir>0?'ascending':'descending');else th.removeAttribute('aria-sort')}
+}
+const matches=(q,vals)=>!q||vals.some(v=>String(v??'').toLowerCase().includes(q));
+
+/* ---------- seed inventory (#seeds) ---------- */
+const LOT_UNIT={seeds:'seeds',packets:'packets',pods:'pods',heads:'seed heads'};
+const fmtQty=(n,u)=>{n=Number(n)||0;const v=Number.isInteger(n)?n:r1(n);if(u==='grams')return `${v} g`;const w=LOT_UNIT[u]||u;return `${v} ${n===1?w.replace(/s$/,''):w}`};
+const lotName=l=>[l.species,l.variety].filter(Boolean).join(' · ');
+function lotState(l){if(l.archived)return 'arch';if(l.onHand<=0)return 'empty';if(l.low!=null&&l.onHand<=l.low)return 'low';return 'ok'}
+const sv=viewState('pl.seeds',{status:'active',q:'',sort:'species',dir:1});
+const SEED_SORTS={
+  species:(a,b)=>lotName(a).localeCompare(lotName(b)),
+  onhand:(a,b)=>a.onHand-b.onHand,
+  year:(a,b)=>(a.year??Number(String(a.acquired||'').slice(0,4))??0)-(b.year??Number(String(b.acquired||'').slice(0,4))??0),
+  germ:(a,b)=>(a.germ??-1)-(b.germ??-1),
+  used:(a,b)=>(a.used||0)-(b.used||0)
+};
+function renderSeeds(){
+  const all=[...S.lot.values()],act=all.filter(l=>!l.archived);
+  const n={active:act.length,low:0,empty:0,arch:all.length-act.length,all:all.length};
+  for(const l of act){const s=lotState(l);if(s==='low')n.low++;if(s==='empty')n.empty++}
+  $('#ssub').textContent=all.length?`${n.active} active lot${n.active===1?'':'s'}${n.arch?` · ${n.arch} archived`:''}`:'Every packet, jar and harvest you own, with what is left in it.';
+  const seeds=act.filter(l=>l.unit==='seeds').reduce((s,l)=>s+Math.max(0,l.onHand),0);
+  drawChrome(sv,{tabs:'#stabs',table:'#st',figEl:'#sfigs',counts:n,
+    figs:[[n.active,'active lots'],[new Set(act.map(l=>l.species.toLowerCase())).size,'species'],[seeds||'—','seeds on hand'],[n.low+n.empty||'—','low or empty']],
+    tabDefs:[['active','Active'],['low','Low'],['empty','Empty'],['arch','Archived'],['all','All']]});
+  const q=sv.q.trim().toLowerCase();
+  let rows=all.filter(l=>sv.status==='all'||(sv.status==='arch'?l.archived:!l.archived&&(sv.status==='active'||lotState(l)===sv.status)));
+  rows=rows.filter(l=>matches(q,[l.species,l.variety,l.source,l.code,l.storage,l.notes,parName(l.p1),parName(l.p2)]));
+  const by=SEED_SORTS[sv.sort]||SEED_SORTS.species;
+  rows.sort((a,b)=>by(a,b)*sv.dir||lotName(a).localeCompare(lotName(b)));
+  $('#sbody').innerHTML=rows.length?rows.map(l=>{
+    const s=lotState(l),flag=s==='low'?'Low':s==='empty'?'Empty':l.archived?'Archived':'';
+    return `<tr data-id="${esc(l.id)}">
+      <td><button class="link" data-act="editlot" data-id="${esc(l.id)}">${esc(l.species)}</button><small>${esc([l.variety,l.source,l.code&&`lot ${l.code}`].filter(Boolean).join(' · '))}</small></td>
+      <td class="num"><span class="${s==='low'||s==='empty'?'stale':''}">${esc(fmtQty(l.onHand,l.unit))}</span>${flag?`<small>${flag}</small>`:''}</td>
+      <td class="num">${esc(l.year??(l.acquired?l.acquired.slice(0,4):'—'))}</td>
+      <td class="num">${l.germ!=null?`${esc(r1(l.germ))}%${l.germOn?`<small>${esc(fdy(l.germOn))}</small>`:''}`:'—'}</td>
+      <td>${l.strat.method!=='none'?esc(strat(l.strat).text):'—'}</td>
+      <td class="num">${l.times?`${esc(l.used)} seeds<small>${l.times} group${l.times===1?'':'s'}</small>`:'—'}</td>
+      <td>${esc(l.storage||'—')}</td>
+    </tr>`}).join('')
+    :`<tr><td colspan="7" class="mut" style="text-align:center;padding:28px">${all.length?'No seed lots match.':'No seeds yet. Add your first packet.'}</td></tr>`;
+}
+wireTable(sv,{tabs:'#stabs',q:'#sq',table:'#st',body:'#sbody',ascKeys:['species'],draw:()=>renderSeeds(),openRow:id=>openLot(id)});
+
+/* lot pickers, shared by the group and plant dialogs */
+function lotOpts(sel,current,label){
+  const ls=[...S.lot.values()].filter(l=>!l.archived||l.id===current).sort((a,b)=>lotName(a).localeCompare(lotName(b)));
+  $(sel).innerHTML='<option value="">Not from inventory</option>'+
+    ls.map(l=>`<option value="${esc(l.id)}">${esc(`${lotName(l)}${l.code?` (lot ${l.code})`:''} · ${fmtQty(l.onHand,l.unit)} left`)}</option>`).join('')+
+    (current&&!S.lot.has(current)?`<option value="${esc(current)}">${esc(label||'Linked seed lot')}</option>`:'');
+  $(sel).value=current||'';
+}
+
+/* ---------- plant inventory (#plants) ---------- */
+const GONE=new Set(['died','gave-away']);
+const PORDER=Object.keys(PLANT_STATUS);
+const plantSp=p=>[p.species||p.grpSpecies,p.variety||(p.species?'':p.grpVariety)].filter(Boolean).join(' · ');
+const plantExp=p=>p.exp?(S.exp.get(p.exp)?.name||p.expName):'';
+const pv=viewState('pl.plants',{status:'living',q:'',sort:'tag',dir:1});
+const PLANT_SORTS={
+  tag:(a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true}),
+  status:(a,b)=>PORDER.indexOf(a.status)-PORDER.indexOf(b.status),
+  exp:(a,b)=>(plantExp(a)||'￿').localeCompare(plantExp(b)||'￿'),
+  loc:(a,b)=>(a.loc||'￿').localeCompare(b.loc||'￿'),
+  since:(a,b)=>String(a.since||'').localeCompare(String(b.since||''))
+};
+function renderInv(){
+  const all=[...S.inv.values()],live=all.filter(p=>!GONE.has(p.status));
+  const n={living:live.length,inexp:live.filter(p=>p.exp).length,own:live.filter(p=>!p.exp).length,gone:all.length-live.length,all:all.length};
+  $('#psub').textContent=all.length?`${n.living} living${n.gone?` · ${n.gone} died or given away`:''}`:'Every plant you track, in an experiment or not.';
+  drawChrome(pv,{tabs:'#ptabs',table:'#pt',figEl:'#pfigs',counts:n,
+    figs:[[n.living,'living plants'],[new Set(live.map(p=>(p.species||p.grpSpecies).toLowerCase()).filter(Boolean)).size,'species'],
+      [live.filter(p=>p.status==='flowering'||p.status==='fruiting').length,'flowering or fruiting'],[n.own,'outside experiments']],
+    tabDefs:[['living','Living'],['inexp','In experiments'],['own','On their own'],['gone','Died or given away'],['all','All']]});
+  const q=pv.q.trim().toLowerCase();
+  let rows=all.filter(p=>pv.status==='all'||(pv.status==='gone'?GONE.has(p.status):!GONE.has(p.status)&&(pv.status==='living'||(pv.status==='inexp')===!!p.exp)));
+  rows=rows.filter(p=>matches(q,[p.tag,p.species,p.grpSpecies,p.variety,p.grpVariety,p.loc,p.source,p.notes,plantExp(p),p.grpName,p.lotLabel]));
+  const by=PLANT_SORTS[pv.sort]||PLANT_SORTS.tag;
+  rows.sort((a,b)=>by(a,b)*pv.dir||PLANT_SORTS.tag(a,b));
+  $('#pbody').innerHTML=rows.length?rows.map(p=>{
+    const from=[p.source,p.lotLabel&&`Seed: ${p.lotLabel}`].filter(Boolean).join(' · ');
+    return `<tr data-id="${esc(p.id)}">
+      <td><button class="link" data-act="editinv" data-id="${esc(p.id)}">${esc(p.tag)}</button><small>${esc(plantSp(p))}</small></td>
+      <td><span class="status${GONE.has(p.status)?' gone':''}">${esc(PLANT_STATUS[p.status]||p.status)}</span></td>
+      <td>${p.exp?`<a href="#e-${esc(p.exp)}">${esc(plantExp(p))}</a>${p.grpName?`<small>${esc(p.grpName)}</small>`:''}`:'<span class="mut">—</span>'}</td>
+      <td>${esc(p.loc||'—')}</td>
+      <td class="num">${esc(p.since?fdy(p.since):'—')}</td>
+      <td>${esc(from||'—')}${p.acq?`<small>Acquired ${esc(fdy(p.acq))}</small>`:''}</td>
+    </tr>`}).join('')
+    :`<tr><td colspan="6" class="mut" style="text-align:center;padding:28px">${all.length?'No plants match.':'No plants yet. Add one, or tag seedlings inside an experiment.'}</td></tr>`;
+}
+wireTable(pv,{tabs:'#ptabs',q:'#pq',table:'#pt',body:'#pbody',ascKeys:['tag','status','exp','loc'],draw:()=>renderInv(),openRow:id=>openPlant(id,'inv')});
+
 function render(){
   syncUI();
   const h=location.hash.slice(1);
+  const view=h==='seeds'?'seeds':h==='plants'?'plants':'exps';
   cur=h.startsWith('e-')&&S.exp.has(h.slice(2))?h.slice(2):null;
-  $('#crumb').hidden=!cur;$('#btnExport').hidden=!cur;$('#btnNew').hidden=!cur;
+  for(const [a,v] of [['#navExp','exps'],['#navSeeds','seeds'],['#navPlants','plants']])view===v?$(a).setAttribute('aria-current','page'):$(a).removeAttribute('aria-current');
+  $('#btnExport').hidden=!cur;$('#btnNew').hidden=!cur;
   if(!loaded.exp){$('#gateMsg').textContent=loadErr?"Can't reach the Plant lab server. Retrying…":'Opening your lab…';show('#gate');return}
+  if(view==='seeds'){
+    if(!loaded.lot){if(!loadFail.lot)loadLots();$('#gateMsg').textContent=loadFail.lot?"Couldn't load the seed inventory. It will retry when the connection is back.":'Opening seed inventory…';show('#gate');return}
+    show('#seedView');renderSeeds();return;
+  }
+  if(view==='plants'){
+    if(!loaded.inv){if(!loadFail.inv)loadInv();$('#gateMsg').textContent=loadFail.inv?"Couldn't load your plants. It will retry when the connection is back.":'Opening plants…';show('#gate');return}
+    show('#plantView');renderInv();return;
+  }
   if(!S.exp.size){show('#empty');return}
   if(!cur){show('#list');renderList();return}
   if(expLoaded!==cur){loadExp(cur);$('#gateMsg').textContent='Opening experiment…';show('#gate');return}
@@ -775,6 +1070,7 @@ function groupCard(g,s){
   rows.push(['First sprout',s.first!=null?`Day ${s.first}`:'—']);
   rows.push(['T50',s.t50!=null?`Day ${r1(s.t50)}`:'—']);
   if(g.p1||g.p2)rows.push(['Parents',`${parHtml(g.p1)} × ${parHtml(g.p2)}`]);
+  if(g.lot)rows.push(['Seed lot',`<button class="link" style="padding:0;min-height:0;font-weight:600;color:inherit" data-act="editlot" data-id="${esc(g.lot)}">${esc(g.lotLabel||'Seed lot')}</button>`]);
   if(g.medium)rows.push(['Medium',esc(g.medium)]);
   rows.push(['Stratification',esc(st.text)+(st.state?`<span class="st">${esc(st.state)}</span>`:'')]);
   if(g.pre)rows.push(['Pretreatment',esc(g.pre)]);
@@ -825,9 +1121,9 @@ function renderTimeline(){
 }
 function renderPlants(){
   const ps=plantsOf(cur);
-  if(!ps.length){$('#plants').innerHTML=`<p class="emptyl">No individual plants yet. Add one when a seedling earns its own tag.</p>`;return}
-  $('#plants').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Tag</th><th>Group</th><th>Status</th><th>Since</th><th>Notes</th><th></th></tr></thead><tbody>`+
-    ps.map(p=>{const g=S.grp.get(p.grp);return `<tr><td><b>${esc(p.tag)}</b></td><td>${g?`<span class="chip" style="--c:${col(g)}"><i></i>${esc(g.name)}</span>`:''}</td><td>${esc(PLANT_STATUS[p.status]||p.status)}</td><td>${esc(fd(p.since))}</td><td>${esc(p.notes)}</td><td><button class="small ghost" data-act="editplant" data-id="${esc(p.id)}">Edit</button></td></tr>`}).join('')+
+  if(!ps.length){$('#expPlants').innerHTML=`<p class="emptyl">No individual plants yet. Add one when a seedling earns its own tag.</p>`;return}
+  $('#expPlants').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Tag</th><th>Group</th><th>Status</th><th>Since</th><th>Location</th><th>Notes</th><th></th></tr></thead><tbody>`+
+    ps.map(p=>{const g=S.grp.get(p.grp);return `<tr><td><b>${esc(p.tag)}</b></td><td>${g?`<span class="chip" style="--c:${col(g)}"><i></i>${esc(g.name)}</span>`:''}</td><td>${esc(PLANT_STATUS[p.status]||p.status)}</td><td>${esc(fd(p.since))}</td><td>${esc(p.loc)}</td><td>${esc(p.notes)}</td><td><button class="small ghost" data-act="editplant" data-id="${esc(p.id)}">Edit</button></td></tr>`}).join('')+
     `</tbody></table></div>`;
 }
 
@@ -922,7 +1218,7 @@ $('#eDel').addEventListener('click',async()=>{
 
 /* hybrid parents: a tracked plant (any experiment) or free text */
 let picks=new Map();
-const expName=id=>S.exp.get(id)?.name||'another experiment';
+const expName=id=>id?S.exp.get(id)?.name||'another experiment':'no experiment';
 const parLabel=p=>!p?'':p.plant&&p.tag?`${p.tag} · ${expName(p.exp)}`:p.name||'';
 const parName=p=>p?(p.tag||p.name||''):'';
 const parHtml=p=>!p?'<span class="mut">unknown</span>':p.plant&&p.exp?`<a href="#e-${esc(p.exp)}" title="${esc(expName(p.exp))}">${esc(p.tag||p.name)}</a>`:esc(p.name);
@@ -933,10 +1229,10 @@ async function loadPicks(){
     $('#plantPicks').innerHTML=[...picks.keys()].map(l=>`<option value="${esc(l)}"></option>`).join('');
   }catch{}
 }
-function parIn(sel,old){
+function parIn(sel,...olds){
   const v=$(sel).value.trim();
   if(!v)return null;
-  if(old&&v===parLabel(old))return old;
+  for(const o of olds)if(o&&v===parLabel(o))return o;
   const p=picks.get(v);
   return p?{plant:p.id,name:p.tag,tag:p.tag,exp:p.exp}:{plant:null,name:v,tag:null,exp:null};
 }
@@ -954,6 +1250,8 @@ function openGrp(id){
   $('#gPre').value=g.pre||'';$('#gSow').value=g.sow||'';$('#gSown').value=g.sown??'';$('#gLoc').value=g.loc||'';$('#gNotes').value=g.notes||'';
   $('#gP1').value=parLabel(g.p1);$('#gP2').value=parLabel(g.p2);loadPicks();
   if(!id){const prev=grpsOf(cur).at(-1);if(prev){$('#gSpecies').value=prev.species||'';$('#gVar').value=prev.variety||'';$('#gSow').value=prev.sow||'';$('#gSown').value=prev.sown??'';$('#gLoc').value=prev.loc||''}}
+  lotOpts('#gLot',g.lot,g.lotLabel);lotHint();
+  loadLots().then(()=>{if($('#dlgGrp').open){lotOpts('#gLot',$('#gLot').value,g.lotLabel);lotHint()}});
   $('#gDel').hidden=!id;open('#dlgGrp');
 }
 $('#fGrpForm').addEventListener('submit',ev=>{
@@ -963,11 +1261,81 @@ $('#fGrpForm').addEventListener('submit',ev=>{
     species:$('#gSpecies').value.trim(),variety:$('#gVar').value.trim(),medium:$('#gMedium').value.trim(),
     strat:{method:$('#gMethod').value,start:$('#gSStart').value||null,days:num($('#gSDays').value),temp:toC(num($('#gSTemp').value))},
     pre:$('#gPre').value.trim(),sow:$('#gSow').value||null,sown:num($('#gSown').value),loc:$('#gLoc').value.trim(),notes:$('#gNotes').value.trim(),
-    p1:parIn('#gP1',editGrp?.p1),p2:parIn('#gP2',editGrp?.p2),
+    p1:parIn('#gP1',editGrp?.p1,S.lot.get($('#gLot').value)?.p1),p2:parIn('#gP2',editGrp?.p2,S.lot.get($('#gLot').value)?.p2),
+    lot:$('#gLot').value||null,lotLabel:S.lot.has($('#gLot').value)?lotName(S.lot.get($('#gLot').value)):editGrp?.lotLabel||'',
     createdAt:editGrp?.createdAt||stamp(),updatedAt:stamp()};
-  put('grp',doc).catch(e=>toast(errText(e)));
+  put('grp',doc).then(()=>{if(loaded.lot)loadLots()}).catch(e=>toast(errText(e)));
   $('#dlgGrp').close();schedule();
 });
+function lotHint(){
+  const l=S.lot.get($('#gLot').value),h=$('#gLotHint');h.classList.remove('stale');
+  if(!l){h.textContent=S.lot.size?'':'Add packets under Seeds to pick them here; sowing then takes them off your stock.';return}
+  if(l.unit!=='seeds'){h.textContent=`This lot is counted in ${l.unit}, so update its stock under Seeds after sowing.`;return}
+  const avail=l.onHand+(editGrp?.lot===l.id?(editGrp.sown||0):0),left=avail-(num($('#gSown').value)||0);
+  h.textContent=left>=0?`${fmtQty(left,'seeds')} left in this lot after sowing.`:`That's ${-left} more than this lot has (${fmtQty(avail,'seeds')}).`;
+  h.classList.toggle('stale',left<0);
+}
+$('#gLot').addEventListener('change',()=>{
+  const l=S.lot.get($('#gLot').value);
+  if(l){
+    if(!$('#gSpecies').value.trim())$('#gSpecies').value=l.species;
+    if(!$('#gVar').value.trim())$('#gVar').value=l.variety||l.source||'';
+    if(!$('#gP1').value.trim()&&l.p1)$('#gP1').value=parLabel(l.p1);
+    if(!$('#gP2').value.trim()&&l.p2)$('#gP2').value=parLabel(l.p2);
+    if($('#gMethod').value==='none'&&l.strat.method!=='none'){
+      $('#gMethod').value=l.strat.method;
+      if(l.strat.days!=null&&!$('#gSDays').value)$('#gSDays').value=l.strat.days;
+      if(l.strat.temp!=null&&!$('#gSTemp').value)$('#gSTemp').value=fromC(l.strat.temp);
+    }
+  }
+  lotHint();
+});
+$('#gSown').addEventListener('input',lotHint);
+
+/* seed lot */
+let editLot=null;
+function qtyHint(){$('#sQtyHint').textContent=$('#sUnit').value==='seeds'?'Sowing from this lot in a treatment group takes the seeds off automatically. Change this number after a recount.':'Only lots counted in seeds go down by themselves when sown; update this one by hand.'}
+$('#sUnit').addEventListener('change',qtyHint);
+$('#sMethod').innerHTML=$('#gMethod').innerHTML;
+async function openLot(id){
+  if(id&&!S.lot.has(id))await loadLots();
+  editLot=id?S.lot.get(id)||null:null;
+  if(id&&!editLot){toast('That seed lot no longer exists.');return}
+  const l=editLot||{};
+  $('#lotTitle').textContent=id?'Edit seed lot':'New seed lot';
+  $('#sSpecies').value=l.species||'';$('#sVar').value=l.variety||'';
+  $('#sQty').value=id?r1(l.onHand):'';$('#sUnit').value=l.unit||'seeds';$('#sLow').value=l.low??'';$('#sStore').value=l.storage||'';
+  $('#sSrcType').value=l.srcType||'';$('#sSource').value=l.source||'';$('#sCode').value=l.code||'';$('#sYear').value=l.year??'';$('#sAcq').value=l.acquired||(id?'':today());
+  $('#sGerm').value=l.germ??'';$('#sGermOn').value=l.germOn||'';
+  const s=l.strat||{};$('#sMethod').value=s.method||'none';$('#sSDays').value=s.days??'';$('#sSTemp').value=s.temp!=null?fromC(s.temp):'';
+  $('#sP1').value=parLabel(l.p1);$('#sP2').value=parLabel(l.p2);loadPicks();
+  $('#sNotes').value=l.notes||'';$('#sArch').checked=!!l.archived;
+  qtyHint();
+  const uses=l.uses||[];
+  $('#sUses').innerHTML=uses.length?`<h3 class="usesh">Sown from this lot</h3><ul class="uses">${uses.map(u=>{
+    const where=S.exp.has(u.experimentId)?`<a href="#e-${esc(u.experimentId)}">${esc(u.experimentName)}</a> / ${esc(u.groupName)}${u.groupExists?'':' <span class="mut">(group deleted)</span>'}`
+      :`${esc(u.experimentName)} / ${esc(u.groupName)} <span class="mut">(deleted)</span>`;
+    return `<li>${esc(u.sownOn?fdy(u.sownOn):'No sow date')} · ${where} · <b>${esc(u.seeds)}</b> seeds</li>`}).join('')}</ul>`:'';
+  $('#sDel').hidden=!id;open('#dlgLot');
+}
+$('#fLot').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const prev=editLot;
+  const doc={...(prev||{}),id:prev?.id||uid(),species:$('#sSpecies').value.trim(),variety:$('#sVar').value.trim(),srcType:$('#sSrcType').value,source:$('#sSource').value.trim(),
+    code:$('#sCode').value.trim(),acquired:$('#sAcq').value||null,year:num($('#sYear').value),onHand:num($('#sQty').value)??0,unit:$('#sUnit').value,low:num($('#sLow').value),
+    germ:num($('#sGerm').value),germOn:$('#sGermOn').value||null,strat:{method:$('#sMethod').value,days:num($('#sSDays').value),temp:toC(num($('#sSTemp').value))},
+    storage:$('#sStore').value.trim(),p1:parIn('#sP1',prev?.p1),p2:parIn('#sP2',prev?.p2),archived:$('#sArch').checked,notes:$('#sNotes').value.trim(),
+    used:prev?.used||0,times:prev?.times||0,uses:prev?.uses||[],createdAt:prev?.createdAt||stamp(),updatedAt:stamp()};
+  put('lot',doc).catch(e=>toast(errText(e)));
+  $('#dlgLot').close();schedule();
+});
+$('#sDel').addEventListener('click',async()=>{
+  const l=editLot;if(!l)return;$('#dlgLot').close();
+  if(!await confirmDel(`Delete ${lotName(l)}?${l.times?` Its record of ${l.times} sowing${l.times===1?'':'s'} goes with it; archiving keeps that.`:''} Groups and plants grown from it keep their data.`))return;
+  try{await drop('lot',l.id)}catch(e){toast(errText(e));return}
+  toast(`Deleted ${lotName(l)}`,async()=>{try{await put('lot',{...l,uses:[],used:0,times:0})}catch(e){toast(errText(e))}});
+});
+
 $('#gDel').addEventListener('click',async()=>{
   const g=editGrp;if(!g)return;
   const ps=plantsOf(g.exp).filter(p=>p.grp===g.id),pids=new Set(ps.map(p=>p.id)),ls=logsOf(g.exp);
@@ -1100,28 +1468,56 @@ async function delLog(id){
 }
 
 /* plant */
-let editPlant=null;
-function openPlant(id){
-  editPlant=id?S.plant.get(id):null;const p=editPlant||{};
-  $('#plTitle').textContent=id?'Edit plant':'Add plant';
-  const gs=grpsOf(cur);
+let editPlant=null,plantKind='plant';
+const grpCache=new Map();
+async function grpsFor(eid){
+  if(!eid)return [];
+  if(eid===cur&&expLoaded===cur)return grpsOf(cur);
+  if(!grpCache.has(eid)){try{grpCache.set(eid,(await api('GET',`/api/experiments/${eid}/groups`)).map(fromApi.grp))}catch{return []}}
+  return grpCache.get(eid);
+}
+/* sel undefined: a new plant, so preselect an experiment's only group */
+async function fillPGrp(eid,sel){
+  const gs=await grpsFor(eid);
+  if(($('#pExp').value||null)!==(eid||null))return;
   $('#pGrp').innerHTML='<option value="">No group</option>'+gs.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
-  $('#pTag').value=p.tag||'';$('#pGrp').value=p.grp||(gs.length===1?gs[0].id:'');$('#pStatus').value=p.status||'seedling';$('#pSince').value=p.since||today();$('#pNotes').value=p.notes||'';
+  $('#pGrp').value=sel&&gs.some(g=>g.id===sel)?sel:sel===undefined&&gs.length===1?gs[0].id:'';
+  $('#pGrp').disabled=!eid;
+}
+$('#pExp').addEventListener('change',ev=>fillPGrp(ev.target.value||null,''));
+function openPlant(id,kind='plant'){
+  plantKind=kind;editPlant=id?S[kind].get(id)||null:null;const p=editPlant||{};
+  $('#plTitle').textContent=id?'Edit plant':'Add plant';
+  grpCache.clear();
+  const exps=[...S.exp.values()].sort((a,b)=>(SORDER[a.status]??3)-(SORDER[b.status]??3)||a.name.localeCompare(b.name));
+  $('#pExp').innerHTML='<option value="">Not in an experiment</option>'+exps.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${e.status==='done'?' (finished)':''}</option>`).join('');
+  const eid=id?p.exp:kind==='plant'?cur:null;
+  $('#pExp').value=eid||'';
+  $('#pGrp').innerHTML='<option value="">No group</option>';
+  fillPGrp(eid,id?p.grp||'':undefined);
+  $('#pTag').value=p.tag||'';$('#pStatus').value=p.status||'seedling';$('#pSince').value=p.since||today();$('#pNotes').value=p.notes||'';
+  $('#pSpecies').value=p.species||'';$('#pVar').value=p.variety||'';$('#pLoc').value=p.loc||'';$('#pSource').value=p.source||'';$('#pAcq').value=p.acq||'';
+  lotOpts('#pLot',p.lot,p.lotLabel);
+  loadLots().then(()=>{if($('#dlgPlant').open)lotOpts('#pLot',$('#pLot').value,p.lotLabel)});
   $('#pDel').hidden=!id;open('#dlgPlant');
 }
 $('#fPlant').addEventListener('submit',ev=>{
   ev.preventDefault();
-  const doc={...(editPlant||{}),id:editPlant?.id||uid(),exp:editPlant?.exp||cur,tag:$('#pTag').value.trim(),grp:$('#pGrp').value||null,status:$('#pStatus').value,since:$('#pSince').value||null,notes:$('#pNotes').value.trim(),createdAt:editPlant?.createdAt||stamp(),updatedAt:stamp()};
-  put('plant',doc).catch(e=>toast(errText(e)));
+  const eid=$('#pExp').value||null,lot=$('#pLot').value||null;
+  const doc={...(editPlant||{}),id:editPlant?.id||uid(),exp:eid,tag:$('#pTag').value.trim(),grp:eid?$('#pGrp').value||null:null,status:$('#pStatus').value,since:$('#pSince').value||null,notes:$('#pNotes').value.trim(),
+    species:$('#pSpecies').value.trim(),variety:$('#pVar').value.trim(),loc:$('#pLoc').value.trim(),source:$('#pSource').value.trim(),acq:$('#pAcq').value||null,lot,
+    expName:eid?S.exp.get(eid)?.name||'':'',lotLabel:S.lot.has(lot)?lotName(S.lot.get(lot)):editPlant?.lotLabel||'',createdAt:editPlant?.createdAt||stamp(),updatedAt:stamp()};
+  put(plantKind,doc).catch(e=>toast(errText(e)));
   $('#dlgPlant').close();schedule();
 });
 $('#pDel').addEventListener('click',async()=>{
-  const p=editPlant;if(!p)return;$('#dlgPlant').close();
-  const ls=logsOf(p.exp).filter(l=>l.plant===p.id);
-  try{await drop('plant',p.id)}catch(e){toast(errText(e));return}
+  const p=editPlant,kind=plantKind;if(!p)return;$('#dlgPlant').close();
+  const ls=kind==='plant'?logsOf(p.exp).filter(l=>l.plant===p.id):[];
+  if(kind==='inv'&&p.exp&&!await confirmDel(`Delete plant ${p.tag}? Any log entries about it in “${plantExp(p)}” go with it.`))return;
+  try{await drop(kind,p.id)}catch(e){toast(errText(e));return}
   for(const l of ls)S.log.delete(l.id);
   schedule();
-  toast(`Deleted plant ${p.tag}`,async()=>{try{await put('plant',p);await pool(ls.map(l=>()=>put('log',l)))}catch(e){toast(errText(e))}});
+  toast(`Deleted plant ${p.tag}`,async()=>{try{await put(kind,p);await pool(ls.map(l=>()=>put('log',l)))}catch(e){toast(errText(e))}});
 });
 
 /* export */
@@ -1168,15 +1564,27 @@ document.addEventListener('click',ev=>{
     case 'logg':openLog(null,'g:'+id);break;
     case 'editlog':openLog(id);break;
     case 'dellog':delLog(id);break;
-    case 'addplant':openPlant(null);break;
-    case 'editplant':openPlant(id);break;
+    case 'addplant':openPlant(null,'plant');break;
+    case 'editplant':openPlant(id,'plant');break;
+    case 'newinvplant':openPlant(null,'inv');break;
+    case 'editinv':openPlant(id,'inv');break;
+    case 'newlot':openLot(null);break;
+    case 'editlot':openLot(id);break;
     case 'photo':$('#phBig').src='/api/photos/'+encodeURIComponent(id);open('#dlgPhoto');break;
     case 'more':showAll=true;renderTimeline();break;
     case 'export':$('#xMsg').textContent='';open('#dlgExport');break;
   }
 });
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',ev=>{if(ev.target===d)d.close()});
-window.addEventListener('hashchange',()=>{showAll=false;$('#fGrp').value='';$('#fQ').value='';window.scrollTo(0,0);render();if(!location.hash.startsWith('#e-'))loadAll()});
+window.addEventListener('hashchange',()=>{
+  for(const d of document.querySelectorAll('dialog[open]'))d.close();
+  showAll=false;$('#fGrp').value='';$('#fQ').value='';window.scrollTo(0,0);
+  const h=location.hash;
+  if(h==='#seeds'){loadFail.lot=false;loadLots()}
+  else if(h==='#plants'){loadFail.inv=false;loadInv()}
+  else if(!h.startsWith('#e-'))loadAll();
+  render();
+});
 $('#fGrp').addEventListener('change',()=>{showAll=false;renderTimeline()});
 $('#fQ').addEventListener('input',()=>{showAll=false;renderTimeline()});
 $('#lUnit').addEventListener('change',ev=>setUnit(ev.target.value));
@@ -1185,17 +1593,26 @@ document.querySelectorAll('.u').forEach(e=>e.textContent='°'+unit);$('#lUnit').
 
 /* ---------- boot ---------- */
 /* Live sync: other devices' changes arrive as server-sent events; a reconnect reloads everything. */
-let pendingAll=false,pendingExp=false,syncT=0;
+let pendingAll=false,pendingExp=false,pendingLots=false,pendingInv=false,syncT=0;
 function connect(){
   const es=new EventSource('/api/events');
-  es.onopen=()=>{const again=everLive;live=true;everLive=true;syncUI();if(again||!loaded.exp)loadAll()};
+  es.onopen=()=>{const again=everLive;live=true;everLive=true;syncUI();if(again||!loaded.exp)loadAll();if(again){loadFail.lot=loadFail.inv=false;if(loaded.lot)loadLots();if(loaded.inv)loadInv()}};
   es.onerror=()=>{live=false;syncUI()};
   es.onmessage=ev=>{
     let m;try{m=JSON.parse(ev.data)}catch{return}
     if(m.source===CID)return;
-    if(m.entity==='experiment'||!cur)pendingAll=true;else if(m.experimentId===cur)pendingExp=true;
+    // groups move seed stock and rename sowing history; plants, groups and experiments show in the plant list
+    if(m.entity==='seedlot'||m.entity==='group'||m.entity==='experiment')pendingLots=true;
+    if(m.entity==='plant'||m.entity==='group'||m.entity==='experiment')pendingInv=true;
+    if(m.entity==='seedlot'){if(cur&&[...S.grp.values()].some(g=>g.lot===m.id))pendingExp=true}
+    else if(m.entity==='experiment'||!cur)pendingAll=true;else if(m.experimentId===cur)pendingExp=true;
     clearTimeout(syncT);
-    syncT=setTimeout(()=>{if(pendingAll)loadAll();else if(pendingExp&&expLoaded===cur)loadExp(cur);pendingAll=pendingExp=false},250);
+    syncT=setTimeout(()=>{
+      if(pendingAll)loadAll();else if(pendingExp&&expLoaded===cur)loadExp(cur);
+      if(pendingLots&&loaded.lot)loadLots();
+      if(pendingInv&&loaded.inv)loadInv();
+      pendingAll=pendingExp=pendingLots=pendingInv=false;
+    },250);
   };
 }
 connect();

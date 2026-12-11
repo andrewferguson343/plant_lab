@@ -27,7 +27,8 @@ public record GroupInput(
 		@Size(max = 300) String location,
 		@Size(max = 20000) String notes,
 		@Valid ParentInput parent1,
-		@Valid ParentInput parent2) {
+		@Valid ParentInput parent2,
+		UUID seedLotId) {
 
 	// Boxed + defaulted: Jackson 3 rejects a missing primitive (FAIL_ON_NULL_FOR_PRIMITIVES is on).
 	public GroupInput {
