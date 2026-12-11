@@ -1,0 +1,49 @@
+spring:
+  application:
+    name: plant-lab-api
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+  flyway:
+    # Migrations live in src/main/resources/db/migration and run on every startup.
+    # Never edit a migration that has shipped; add V<n+1>__what_changed.sql instead.
+    locations: classpath:db/migration
+    validate-on-migrate: true
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # Pages revalidate on every load, so a deploy shows up immediately.
+          no-cache: true
+  docker:
+    compose:
+      # Dev only (the dependency is not packaged): `./mvnw spring-boot:run` starts compose.yaml's
+      # Postgres and wires the datasource to it. start-only keeps it running across DevTools restarts.
+      lifecycle-management: start-only
+
+server:
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,application/javascript,application/json
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+plantlab:
+  auth:
+    username: plant
+    # Set PLANTLAB_AUTH_PASSWORD to turn basic auth on.
+    password: ""
+  photos:
+    max-bytes: 33554432
+    orphan-grace: 24h

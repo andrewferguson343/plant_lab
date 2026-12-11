@@ -1,0 +1,35 @@
+# Production: `docker compose up -d --build` on the home server.
+services:
+  api:
+    build: ./api
+    image: plant-lab:latest
+    restart: unless-stopped
+    ports:
+      - "${PLANTLAB_PORT:-8080}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/plantlab
+      SPRING_DATASOURCE_USERNAME: plantlab
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      PLANTLAB_AUTH_USERNAME: ${PLANTLAB_USER:-plant}
+      PLANTLAB_AUTH_PASSWORD: ${PLANTLAB_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: plantlab
+      POSTGRES_DB: plantlab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plantlab -d plantlab"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

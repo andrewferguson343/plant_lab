@@ -1,0 +1,98 @@
+# Plant lab
+
+Tracks seed and plant experiments: treatment groups (medium, stratification, seeds sown), a lab log
+of counts, conditions, notes and photos, and germination curves per group.
+
+Spring Boot 4 (Java 25) + Postgres 17 + Flyway. The UI is one static page,
+`api/src/main/resources/static/index.html`, served by the API.
+
+```
+api/
+  src/main/java/dev/plantlab/
+    experiment/ group/ plant/ observation/ photo/   one package per resource
+    events/      live sync over server-sent events
+    config/      settings + basic auth / CSRF guard
+  src/main/resources/
+    db/migration/   Flyway migrations (the schema lives here and only here)
+    static/         the UI
+  compose.yaml      dev database
+docker-compose.yml  production stack
+```
+
+## Run it locally
+
+Needs Docker running.
+
+```bash
+cd api
+./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
+```
+
+Spring Boot starts the Postgres in `api/compose.yaml` and points the datasource at it. Flyway migrates
+on startup. Open http://localhost:8080. DevTools restarts the app when classes change: rebuild in your
+IDE (IntelliJ: Build → Build Project, or turn on auto-build).
+
+## Changing the schema
+
+1. Add `api/src/main/resources/db/migration/V<next>__what_changed.sql`, e.g. `V3__add_ph_to_observation.sql`:
+   ```sql
+   ALTER TABLE observation ADD COLUMN ph numeric(3, 1) CHECK (ph BETWEEN 0 AND 14);
+   ```
+2. Add the field to the record(s), the service SQL (`INSERT`, `ON CONFLICT ... SET`, row mapper), and the
+   page's `fromApi` / `toApi` mapping plus its form.
+3. Restart. Flyway applies it in dev, and in production on the next deploy.
+
+Rules: never edit a migration that has run anywhere (Flyway checksums it and refuses to start);
+fix forward with a new one. Add columns as nullable or with a default so old rows stay valid.
+
+## Deploy (home server)
+
+```bash
+cp .env.example .env     # set POSTGRES_PASSWORD; set PLANTLAB_PASSWORD if reachable beyond your LAN
+docker compose up -d --build
+```
+
+Redeploy after a change: `git pull && docker compose up -d --build api`. Migrations run on boot.
+
+Basic auth over plain HTTP sends the password in the clear. Outside your LAN, put it behind Tailscale
+or a TLS reverse proxy.
+
+## Backup and restore
+
+Everything, photos included, is in Postgres.
+
+```bash
+docker compose exec -T db pg_dump -U plantlab -Fc plantlab > plantlab-$(date +%F).dump
+docker compose exec -T db pg_restore -U plantlab -d plantlab --clean < plantlab-2026-12-11.dump
+```
+
+## API
+
+All writes are idempotent upserts keyed by client-generated UUIDs and need an `X-Client` header
+(CSRF guard). Errors are RFC 9457 problem JSON.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/experiments` | list, with `lastActivityAt` and a `summary` rollup (view `experiment_summary`) |
+| PUT / DELETE | `/api/experiments/{id}` | delete cascades to everything below |
+| GET | `/api/experiments/{id}/groups` | |
+| PUT / DELETE | `/api/groups/{id}` | |
+| GET | `/api/experiments/{id}/plants` | |
+| PUT / DELETE | `/api/plants/{id}` | |
+| GET | `/api/experiments/{id}/observations` | log entries with counts and photo ids |
+| PUT / DELETE | `/api/observations/{id}` | |
+| POST | `/api/photos` | raw image body; JPEG, PNG, WebP or GIF, sniffed from the bytes |
+| GET | `/api/photos/{id}` | |
+| GET | `/api/events` | server-sent change events |
+| GET | `/actuator/health` | no auth |
+
+Unattached photos (an entry deleted and not undone) are swept after 24 hours.
+
+## Querying with SQL
+
+```bash
+docker compose exec db psql -U plantlab
+```
+```sql
+SELECT group_name, germination_pct, days_since_sow FROM group_germination ORDER BY germination_pct DESC;
+```
