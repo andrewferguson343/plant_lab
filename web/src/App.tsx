@@ -4,6 +4,7 @@ import { ExperimentsList } from './components/ExperimentsList';
 import { ExperimentView } from './components/ExperimentView';
 import { Header } from './components/Header';
 import { InventoryView } from './components/InventoryView';
+import { parseTree, TreeView } from './components/TreeView';
 import { PlantsView } from './components/PlantsView';
 import { SeedsView } from './components/SeedsView';
 import { Gate } from './components/ui';
@@ -23,6 +24,10 @@ function Page({ view, cur }: { view: ReturnType<typeof viewOf>; cur: string | nu
   if (view === 'seeds') {
     if (st.loaded.lot) return <SeedsView />;
     return <Gate msg={st.loadFail.lot ? "Couldn't load the seed inventory. It will retry when the connection is back." : 'Opening seed inventory…'} />;
+  }
+  if (view === 'tree') {
+    const t = parseTree(location.hash);
+    return t ? <TreeView key={location.hash} type={t.type} id={t.id} /> : <Gate msg="That family tree link isn't valid." />;
   }
   if (view === 'stock') {
     if (st.loaded.stock) return <InventoryView />;

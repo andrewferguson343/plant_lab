@@ -273,9 +273,10 @@ export const loadLots = () => loadKind('lot', '/api/seed-lots');
 export const loadInv = () => loadKind('inv', '/api/plants');
 export const loadStock = () => loadKind('stock', '/api/stock');
 
-export type View = 'exps' | 'seeds' | 'plants' | 'stock';
+export type View = 'exps' | 'seeds' | 'plants' | 'stock' | 'tree';
 export function viewOf(hash: string): View {
   const h = hash.slice(1);
+  if (h.startsWith('tree-')) return 'tree';
   return h === 'seeds' ? 'seeds' : h === 'plants' ? 'plants' : h === 'inventory' ? 'stock' : 'exps';
 }
 

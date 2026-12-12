@@ -125,6 +125,7 @@ All writes are idempotent upserts keyed by client-generated UUIDs and need an `X
 | PUT / DELETE | `/api/stock/{id}` | a line: species, variety, location, notes |
 | PUT / DELETE | `/api/stock-moves/{id}` | a change to a line: `kind` bought, sold, died, gave-away, recount (`amount` is the new total) or other |
 | PUT / DELETE | `/api/groups/{id}/stock` | moves a group's plants into the line for a species and variety (made if missing) |
+| GET | `/api/lineage/{type}/{id}` | family tree: provenance and descendants of a `lot`, `grp`, `plant`, `stock` line or `exp` |
 | GET | `/api/suggestions` | quick picks for free-text fields (species, varieties, media, locations, …) from everything entered so far |
 | GET | `/api/session` | `canEdit`, and `canSignIn` when the lab is public to read and has a password |
 | GET | `/api/sign-in` | always asks for the password, so the browser prompts and then sends it for all of `/api/` |

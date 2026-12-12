@@ -3,6 +3,7 @@ import { errText } from '../lib/api';
 import { closeDialog, confirmDel, deleteMove, drop, put, recordMove, S, st, toast, type Dialog } from '../lib/store';
 import type { Stock, StockMove } from '../lib/types';
 import { fdy, num, stamp, today, uid } from '../lib/util';
+import { treeHref } from '../components/TreeView';
 import { Modal } from '../components/ui';
 import { Suggest } from '../components/Suggest';
 
@@ -65,6 +66,7 @@ export function StockDialog({ d }: { d: Extract<Dialog, { type: 'stock' }> }) {
         )}
         {edit && <History line={S.stock.get(edit.id) || edit} />}
         <footer>
+          {edit && <button type="button" className="ghost" onClick={() => { close(); location.hash = treeHref('stock', edit.id); }}>Family tree</button>}
           {edit && !ro && <button type="button" className="ghost danger" onClick={remove}>Delete line</button>}
           <button type="button" onClick={close}>{ro ? 'Close' : 'Cancel'}</button>
           {!ro && <button className="pri" type="submit" disabled={busy}>Save</button>}

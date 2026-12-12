@@ -5,6 +5,7 @@ import { closeDialog, fromC, loadLots, loadPicks, put, S, toast, toC, unit, type
 import { parLabel, pickLabel } from '../lib/selectors';
 import type { Lot } from '../lib/types';
 import { fdy, iv, num, r1, stamp, today, uid } from '../lib/util';
+import { treeHref } from '../components/TreeView';
 import { Modal, PlantPicks } from '../components/ui';
 import { Suggest } from '../components/Suggest';
 import { METHOD_OPTIONS } from './GroupDialog';
@@ -148,6 +149,7 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
           </div>
         )}
         <footer>
+          {edit && <button type="button" className="ghost" onClick={() => { close(); location.hash = treeHref('lot', edit.id); }}>Family tree</button>}
           {edit && <button type="button" className="ghost danger" onClick={() => { close(); deleteLot(edit); }}>Delete lot</button>}
           <button type="button" onClick={close}>Cancel</button>
           <button className="pri" type="submit">Save</button>

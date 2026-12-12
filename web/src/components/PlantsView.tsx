@@ -3,6 +3,7 @@ import { GONE, isMother, PLANT_STATUS, plantExp, plantSp } from '../lib/selector
 import type { Plant } from '../lib/types';
 import { fdy, matches } from '../lib/util';
 import { Figs, SortTh, Tabs, useViewState } from './ui';
+import { treeHref } from './TreeView';
 
 const PORDER = Object.keys(PLANT_STATUS);
 const LAST = '￿';
@@ -94,13 +95,13 @@ function Row({ p }: { p: Plant }) {
   return (
     <tr data-id={canChange(p.exp) ? p.id : undefined} onClick={(ev) => canChange(p.exp) && !(ev.target as HTMLElement).closest('a,button') && open()}>
       <td data-l="Plant">{canChange(p.exp) ? <button className="link" onClick={open}>{p.tag}</button> : <b>{p.tag}</b>}<small>{[plantSp(p), isMother(p) && (p.cuttings?.length ? `Mother · ${p.cuttings.length} cutting group${p.cuttings.length === 1 ? '' : 's'}` : 'Mother')].filter(Boolean).join(' · ')}</small></td>
-      <td data-l="Status"><span className={`status${GONE.has(p.status) ? ' gone' : ''}`}>{PLANT_STATUS[p.status] || p.status}</span></td>
+      <td data-l="Status"><span className={`status${GONE.has(p.status) ? ' gone' : ''}${p.status === 'poor' ? ' poor' : ''}${p.status === 'ready' ? ' active' : ''}`}>{PLANT_STATUS[p.status] || p.status}</span></td>
       <td data-l="Grow">
         {p.exp ? <><a href={`#e-${p.exp}`}>{plantExp(p)}</a>{p.grpName && <small>{p.grpName}</small>}</> : <span className="mut">—</span>}
       </td>
       <td data-l="Location">{p.loc || '—'}</td>
       <td data-l="Since" className="num">{p.since ? fdy(p.since) : '—'}</td>
-      <td data-l="Came from">{from || '—'}{p.acq && <small>Acquired {fdy(p.acq)}</small>}</td>
+      <td data-l="Came from">{from || '—'}{p.acq && <small>Acquired {fdy(p.acq)}</small>}<small><a href={treeHref('plant', p.id)}>Family tree</a></small></td>
     </tr>
   );
 }

@@ -13,7 +13,7 @@ public record PlantInput(
 		UUID experimentId,
 		UUID groupId,
 		@NotBlank @Size(max = 60) String tag,
-		@NotNull @Pattern(regexp = "seedling|growing|transplanted|flowering|fruiting|dormant|died|gave-away") String status,
+		@NotNull @Pattern(regexp = "seedling|growing|healthy|poor|ready|transplanted|flowering|fruiting|dormant|died|gave-away") String status,
 		LocalDate since,
 		@Size(max = 4000) String notes,
 		@Size(max = 200) String species,

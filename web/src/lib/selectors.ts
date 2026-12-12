@@ -6,7 +6,7 @@ import { addDays, dd, fd, pd, r1, today } from './util';
 export const STATUS: Record<string, string> = { planning: 'Planning', active: 'Running', done: 'Finished' };
 export const SORDER: Record<string, number> = { active: 0, planning: 1, done: 2 };
 export const PLANT_STATUS: Record<string, string> = {
-  seedling: 'Seedling', growing: 'Growing', transplanted: 'Transplanted', flowering: 'Flowering', fruiting: 'Fruiting',
+  seedling: 'Seedling', growing: 'Growing', healthy: 'Healthy', poor: 'Poor', ready: 'Ready', transplanted: 'Transplanted', flowering: 'Flowering', fruiting: 'Fruiting',
   dormant: 'Dormant', died: 'Died', 'gave-away': 'Gave away',
 };
 export const METHOD: Record<string, string> = {

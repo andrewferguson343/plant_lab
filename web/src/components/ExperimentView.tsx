@@ -7,6 +7,7 @@ import {
 import type { Exp, Grp, Log } from '../lib/types';
 import { dd, fd, fdy, r1, today } from '../lib/util';
 import { Curve } from './Curve';
+import { treeHref } from './TreeView';
 import { Figs, ParLink } from './ui';
 
 const P = (v: number) => Math.round(v) + '%';
@@ -47,6 +48,7 @@ export function ExperimentView({ id }: { id: string }) {
               {e.flasked && <span className="pill flask">Flasked{e.flaskedOn ? ` ${fdy(e.flaskedOn)}` : ''}</span>}
               {e.start && <span>{e.start > today() ? 'Starts' : 'Started'} {fdy(e.start)}</span>}
               {e.end && <span>Ends {fdy(e.end)}</span>}
+              <a className="treelink" href={treeHref('exp', e.id)}>Family tree</a>
             </p>
             <h1>{e.name || 'Untitled grow'}</h1>
             {e.hyp && <p className="hyp">{e.hyp}</p>}
@@ -202,13 +204,14 @@ function GroupCard({ g, s }: { g: Grp; s: GStats }) {
           <button className="small ghost" onClick={() => openDialog({ type: 'grp', id: g.id })}>Edit</button>
         </div>
       )}
-      {st.canEdit && (
-        <div className="row">
+      <div className="row">
+        {st.canEdit && (
           <button className="small ghost" onClick={() => openDialog({ type: 'tostock', groupId: g.id })}>
             {g.stock ? 'Change inventory move' : 'Move to inventory'}
           </button>
-        </div>
-      )}
+        )}
+        <a className="small-link" href={treeHref('grp', g.id)}>Family tree</a>
+      </div>
     </article>
   );
 }

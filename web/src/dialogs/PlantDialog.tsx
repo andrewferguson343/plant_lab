@@ -6,6 +6,7 @@ import { grpsOf, isCut, lotName, parName, SORDER } from '../lib/selectors';
 import type { Grp, Plant } from '../lib/types';
 import { fdy, plural, stamp, today, uid } from '../lib/util';
 import { LotOptions, Modal } from '../components/ui';
+import { treeHref } from '../components/TreeView';
 import { Suggest } from '../components/Suggest';
 
 /** Groups of any experiment: from the store for the open one, fetched for others. */
@@ -104,7 +105,7 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
           <label>Tag or name<input required maxLength={60} value={f.tag} onChange={(ev) => set({ tag: ev.target.value })} /></label>
           <label>Status
             <select value={f.status} onChange={(ev) => set({ status: ev.target.value })}>
-              <option value="seedling">Seedling</option><option value="growing">Growing</option><option value="transplanted">Transplanted</option>
+              <option value="seedling">Seedling</option><option value="growing">Growing</option><option value="healthy">Healthy</option><option value="poor">Poor</option><option value="ready">Ready</option><option value="transplanted">Transplanted</option>
               <option value="flowering">Flowering</option><option value="fruiting">Fruiting</option><option value="dormant">Dormant</option>
               <option value="died">Died</option><option value="gave-away">Gave away</option>
             </select>
@@ -159,6 +160,7 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
           </div>
         )}
         <footer>
+          {edit && <button type="button" className="ghost" onClick={() => { close(); location.hash = treeHref('plant', edit.id); }}>Family tree</button>}
           {edit && <button type="button" className="ghost danger" onClick={() => { close(); deletePlant(edit, d.kind); }}>Delete plant</button>}
           {edit && <button type="button" onClick={() => { close(); openDialog({ type: 'exp', cuttingsFrom: edit.id }); }}>Take cuttings</button>}
           <button type="button" onClick={close}>Cancel</button>

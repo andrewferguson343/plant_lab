@@ -210,3 +210,16 @@ dialog footer .danger{margin-right:auto}
 
 /* archived grow banner */
 .archived{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:18px;padding:10px 14px;border-radius:10px;background:#ffffff14;border:1px dashed #ffffff55;font-size:15px}
+
+/* family tree */
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:14px;font-size:14px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.tree{padding-bottom:8px}
+.tree svg{display:block;font-family:var(--sans)}
+.tnode.go{cursor:pointer}
+.tnode.go:hover rect:first-of-type{stroke:var(--mut)}
+.tnode a text:hover{text-decoration:underline}
+.elabel{paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.treelink{color:var(--band-ink);font-weight:600}
+.small-link{align-self:center;font-size:14px;color:var(--mut);font-weight:600}
+.status.poor{color:var(--warn);border-color:var(--warn)}
