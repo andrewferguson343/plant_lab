@@ -92,7 +92,22 @@ public class ExperimentService {
 
 	/** Deletes the experiment and, by cascade, its groups, plants and log entries. */
 	@Transactional
-	public void delete(UUID id, String source) {
+	public void delete(UUID id, boolean keepPlants, String source) {
+		if (keepPlants) {
+			// Release the plants into the inventory first, carrying over what their group knew about them.
+			// SET expressions all read the row as it was, so the subqueries still see the old group_id.
+			jdbc.sql("""
+					UPDATE plant p SET
+					  species     = coalesce(p.species, (SELECT g.species FROM treatment_group g WHERE g.id = p.group_id)),
+					  variety     = coalesce(p.variety, (SELECT g.variety FROM treatment_group g WHERE g.id = p.group_id)),
+					  seed_lot_id = coalesce(p.seed_lot_id, (SELECT g.seed_lot_id FROM treatment_group g WHERE g.id = p.group_id)),
+					  source      = coalesce(p.source, 'Experiment: ' || e.name
+					                  || coalesce(' / ' || (SELECT g.name FROM treatment_group g WHERE g.id = p.group_id), '')),
+					  experiment_id = NULL, group_id = NULL, updated_at = now()
+					FROM experiment e
+					WHERE e.id = p.experiment_id AND e.id = :id
+					""").param("id", id).update();
+		}
 		int rows = jdbc.sql("DELETE FROM experiment WHERE id = :id").param("id", id).update();
 		if (rows > 0) {
 			events.publishEvent(ChangeEvent.delete("experiment", id, id, source));

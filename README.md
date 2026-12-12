@@ -85,9 +85,9 @@ All writes are idempotent upserts keyed by client-generated UUIDs and need an `X
 | Method | Path | |
 |---|---|---|
 | GET | `/api/experiments` | list, with `lastActivityAt` and a `summary` rollup (view `experiment_summary`) |
-| PUT / DELETE | `/api/experiments/{id}` | delete cascades to everything below |
+| PUT / DELETE | `/api/experiments/{id}` | delete cascades to everything below; `?keepPlants=true` moves its plants to the inventory first |
 | GET | `/api/experiments/{id}/groups` | |
-| PUT / DELETE | `/api/groups/{id}` | `seedLotId` links the lot it sowed from and records the sowing |
+| PUT / DELETE | `/api/groups/{id}` | `seedLotId` links the lot it sowed from and records the sowing; `?keepPlants=true` on delete keeps its plants, groupless |
 | GET | `/api/experiments/{id}/plants` | |
 | GET | `/api/plants` | every plant, with experiment, group and seed-lot context |
 | PUT / DELETE | `/api/plants/{id}` | `experimentId` optional; a plant with log entries can't leave its experiment |

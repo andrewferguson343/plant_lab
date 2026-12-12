@@ -581,6 +581,7 @@ dialog footer .danger{margin-right:auto}
 <dialog id="dlgConfirm"><div class="dbody">
   <h2>Delete?</h2>
   <p id="cMsg"></p>
+  <label class="chk" id="cKeepWrap" hidden><input type="checkbox" id="cKeep" checked> <span id="cKeepLbl"></span></label>
   <footer><button type="button" data-close>Cancel</button><button type="button" class="pri" id="cOk" style="background:var(--warn);color:#fff">Delete</button></footer>
 </div></dialog>
 
@@ -708,9 +709,9 @@ function put(k,doc){
     .then(r=>{const d=fromApi[k](r);if(S[k].has(d.id))S[k].set(d.id,d);schedule();return d})
     .catch(e=>{had?S[k].set(doc.id,prev):S[k].delete(doc.id);schedule();throw e});
 }
-function drop(k,id){
+function drop(k,id,qs=''){
   const prev=S[k].get(id);S[k].delete(id);schedule();
-  return serial(k+id,()=>api('DELETE',`/api/${KINDS[k]}/${id}`))
+  return serial(k+id,()=>api('DELETE',`/api/${KINDS[k]}/${id}${qs}`))
     .catch(e=>{if(prev)S[k].set(id,prev);schedule();throw e});
 }
 const toMap=(k,list)=>new Map(list.map(x=>{const d=fromApi[k](x);return [d.id,d]}));
@@ -1169,9 +1170,11 @@ const curveRO=new ResizeObserver(drawCurve);curveRO.observe(svg);
 
 /* ---------- dialogs ---------- */
 const open=d=>{$(d).showModal()};
-function confirmDel(msg){
+/* keepLabel: show a "keep the plants" checkbox, on by default; read $('#cKeep').checked afterwards */
+function confirmDel(msg,keepLabel){
   return new Promise(res=>{
     $('#cMsg').textContent=msg;const d=$('#dlgConfirm');
+    $('#cKeepWrap').hidden=!keepLabel;$('#cKeepLbl').textContent=keepLabel||'';$('#cKeep').checked=!!keepLabel;
     const done=v=>{d.removeEventListener('close',onClose);$('#cOk').onclick=null;res(v)};
     const onClose=()=>done(false);
     d.addEventListener('close',onClose);
@@ -1202,15 +1205,21 @@ $('#eDel').addEventListener('click',async()=>{
   const e=editExp;if(!e)return;
   const gs=grpsOf(e.id),ls=logsOf(e.id),ps=plantsOf(e.id);
   $('#dlgExp').close();
-  if(!await confirmDel(`Delete “${e.name}” with ${gs.length} group${gs.length===1?'':'s'}, ${ls.length} log entr${ls.length===1?'y':'ies'} and ${ps.length} plant${ps.length===1?'':'s'}?`))return;
-  try{await drop('exp',e.id)}catch(err){toast(errText(err));return}
+  const np=`${ps.length} plant${ps.length===1?'':'s'}`;
+  if(!await confirmDel(`Delete “${e.name}” with ${gs.length} group${gs.length===1?'':'s'} and ${ls.length} log entr${ls.length===1?'y':'ies'}?`,
+    ps.length?`Keep its ${np} under Plants. Unticked, they're deleted too.`:null))return;
+  const keep=ps.length>0&&$('#cKeep').checked;
+  try{await drop('exp',e.id,keep?'?keepPlants=true':'')}catch(err){toast(errText(err));return}
+  if(loaded.inv)loadInv();
   location.hash='';
-  toast(`Deleted “${e.name}”`,async()=>{
+  // Undo re-saves every plant from memory, which also moves kept plants back from the inventory.
+  toast(keep?`Deleted “${e.name}”. ${np} moved to Plants.`:`Deleted “${e.name}”`,async()=>{
     try{
       await put('exp',e);
       await pool(gs.map(g=>()=>put('grp',g)));
       await pool(ps.map(p=>()=>put('plant',p)));
       await pool(ls.map(l=>()=>put('log',l)));
+      if(loaded.inv)loadInv();
       expLoaded=null;cur=e.id;location.hash='e-'+e.id;schedule();
     }catch(err){toast(errText(err))}
   });
@@ -1341,13 +1350,16 @@ $('#gDel').addEventListener('click',async()=>{
   const ps=plantsOf(g.exp).filter(p=>p.grp===g.id),pids=new Set(ps.map(p=>p.id)),ls=logsOf(g.exp);
   const own=ls.filter(l=>l.grp===g.id||pids.has(l.plant)),shared=ls.filter(l=>!own.includes(l)&&l.counts?.[g.id]);
   $('#dlgGrp').close();
-  if(!await confirmDel(`Delete group “${g.name}”? Its counts in ${own.length+shared.length} log entr${own.length+shared.length===1?'y':'ies'} and ${ps.length} plant${ps.length===1?'':'s'} go with it.`))return;
-  try{await drop('grp',g.id)}catch(err){toast(errText(err));return}
-  for(const p of ps)S.plant.delete(p.id);
-  for(const l of own)S.log.delete(l.id);
+  const np=`${ps.length} plant${ps.length===1?'':'s'}`;
+  if(!await confirmDel(`Delete group “${g.name}”? Its counts in ${own.length+shared.length} log entr${own.length+shared.length===1?'y':'ies'} go with it.`,
+    ps.length?`Keep its ${np} in this experiment, without a group. Unticked, they're deleted too.`:null))return;
+  const keep=ps.length>0&&$('#cKeep').checked;
+  try{await drop('grp',g.id,keep?'?keepPlants=true':'')}catch(err){toast(errText(err));return}
+  for(const p of ps)keep?S.plant.set(p.id,{...p,grp:null,species:p.species||g.species,variety:p.variety||g.variety}):S.plant.delete(p.id);
+  for(const l of own)if(!keep||l.grp===g.id)S.log.delete(l.id);
   for(const l of shared){const c={...l.counts};delete c[g.id];S.log.set(l.id,{...l,counts:c})}
   schedule();
-  toast(`Deleted “${g.name}”`,async()=>{
+  toast(keep?`Deleted “${g.name}”. Its ${np} stay in the experiment.`:`Deleted “${g.name}”`,async()=>{
     try{
       await put('grp',g);
       await pool(ps.map(p=>()=>put('plant',p)));

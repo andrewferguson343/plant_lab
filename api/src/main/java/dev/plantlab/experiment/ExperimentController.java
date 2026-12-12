@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -48,9 +49,9 @@ class ExperimentController {
 
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void delete(@PathVariable UUID id,
+	void delete(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean keepPlants,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		experiments.delete(id, source);
+		experiments.delete(id, keepPlants, source);
 	}
 
 }

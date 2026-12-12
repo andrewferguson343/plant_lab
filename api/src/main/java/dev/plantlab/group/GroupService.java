@@ -186,7 +186,19 @@ public class GroupService {
 	 * Seeds it sowed from a lot stay used: the sowing history outlives the group.
 	 */
 	@Transactional
-	public void delete(UUID id, String source) {
+	public void delete(UUID id, boolean keepPlants, String source) {
+		if (keepPlants) {
+			// Plants stay in the experiment without a group, keeping what the group knew about them.
+			jdbc.sql("""
+					UPDATE plant p SET
+					  species = coalesce(p.species, g.species), variety = coalesce(p.variety, g.variety),
+					  seed_lot_id = coalesce(p.seed_lot_id, g.seed_lot_id),
+					  source = coalesce(p.source, 'Group: ' || g.name),
+					  group_id = NULL, updated_at = now()
+					FROM treatment_group g
+					WHERE g.id = p.group_id AND g.id = :id
+					""").param("id", id).update();
+		}
 		jdbc.sql("DELETE FROM treatment_group WHERE id = :id RETURNING experiment_id")
 			.param("id", id)
 			.query(UUID.class)
