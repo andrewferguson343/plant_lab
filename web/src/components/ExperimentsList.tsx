@@ -16,10 +16,12 @@ const SORTS: Record<string, (a: Exp, b: Exp) => number> = {
 
 export function ExperimentsList() {
   const [lf, set, sortBy] = useViewState('pl.list', { status: 'all', q: '', sort: 'status', dir: 1 });
-  const all = [...S.exp.values()].map((e) => (e.sum ? e : { ...e, sum: {} }));
-  const n: Record<string, number> = { all: all.length, active: 0, planning: 0, done: 0 };
+  // Archived grows only show under their own tab, and don't count toward the totals.
+  const every = [...S.exp.values()].map((e) => (e.sum ? e : { ...e, sum: {} }));
+  const all = every.filter((e) => !e.archivedAt), archived = every.filter((e) => e.archivedAt);
+  const n: Record<string, number> = { all: all.length, active: 0, planning: 0, done: 0, archived: archived.length };
   for (const e of all) n[e.status] = (n[e.status] || 0) + 1;
-  const sub = ([[n.active, 'running'], [n.planning, 'planning'], [n.done, 'finished']] as [number, string][])
+  const sub = ([[n.active, 'running'], [n.planning, 'planning'], [n.done, 'finished'], [n.archived, 'archived']] as [number, string][])
     .filter((x) => x[0]).map((x) => x.join(' ')).join(' · ');
 
   const run = all.filter((e) => e.status === 'active'), counted = run.filter((e) => e.sum.germinationPct != null);
@@ -29,8 +31,8 @@ export function ExperimentsList() {
     .sort((a, b) => a.sum.nextStratEnd!.localeCompare(b.sum.nextStratEnd!))[0];
 
   const q = lf.q.trim().toLowerCase();
-  const rows = all
-    .filter((e) => lf.status === 'all' || e.status === lf.status)
+  const rows = (lf.status === 'archived' ? archived : all)
+    .filter((e) => lf.status === 'all' || lf.status === 'archived' || e.status === lf.status)
     .filter((e) => matches(q, [e.name, e.hyp, e.notes, e.sum.species, e.sum.bestGroup, e.parent && parentName(e), e.flasked && 'flasked']));
   const by = SORTS[lf.sort] || SORTS.status;
   rows.sort((a, b) => by(a, b) * lf.dir || a.name.localeCompare(b.name));
@@ -59,7 +61,7 @@ export function ExperimentsList() {
       <section className="band">
         <div className="wrap">
           <div className="lbar">
-            <Tabs label="Filter by status" defs={[['all', 'All'], ['active', 'Running'], ['planning', 'Planning'], ['done', 'Finished']]}
+            <Tabs label="Filter by status" defs={[['all', 'All'], ['active', 'Running'], ['planning', 'Planning'], ['done', 'Finished'], ['archived', 'Archived']]}
               counts={n} value={lf.status} onChange={(status) => set({ status })} />
             <input type="search" placeholder="Search name, species, notes" aria-label="Search grows" value={lf.q}
               onChange={(e) => set({ q: e.target.value })} />
@@ -105,7 +107,10 @@ function Row({ e }: { e: Exp }) {
       if (!(ev.target as HTMLElement).closest('a')) location.hash = 'e-' + e.id;
     }}>
       <td data-l="Grow"><a href={`#e-${e.id}`}>{e.name}</a><small>{sub}</small></td>
-      <td data-l="Status"><span className={`status ${e.status === 'active' ? 'active' : ''}`}>{STATUS[e.status] || e.status}</span></td>
+      <td data-l="Status">
+        <span className={`status ${e.status === 'active' && !e.archivedAt ? 'active' : ''}`}>{STATUS[e.status] || e.status}</span>
+        {e.archivedAt && <small>Archived</small>}
+      </td>
       <td data-l="Day" className="num">{d.text}</td>
       <td data-l="Started" className="num">{s.seedsSown ?? '—'}</td>
       <td data-l="Sprouted / rooted" className="num">

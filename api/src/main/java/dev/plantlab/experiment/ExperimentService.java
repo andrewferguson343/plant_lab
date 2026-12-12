@@ -10,6 +10,7 @@ import dev.plantlab.common.Rows;
 import dev.plantlab.events.ChangeEvent;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -31,7 +32,7 @@ public class ExperimentService {
 	private static final RowMapper<Experiment> MAPPER = (rs, n) -> new Experiment(Rows.uuid(rs, "id"),
 			rs.getString("name"), rs.getString("hypothesis"), rs.getString("status"), Rows.date(rs, "start_date"),
 			Rows.date(rs, "end_date"), rs.getString("notes"), rs.getBoolean("flasked"), Rows.date(rs, "flasked_on"),
-			Rows.uuid(rs, "parent_id"), rs.getString("parent_name"), rs.getInt("replate_count"), Rows.timestamp(rs, "created_at"),
+			Rows.uuid(rs, "parent_id"), rs.getString("parent_name"), rs.getInt("replate_count"), Rows.timestamp(rs, "archived_at"), Rows.timestamp(rs, "created_at"),
 			Rows.timestamp(rs, "updated_at"), Rows.timestamp(rs, "last_activity_at"),
 			new ExperimentSummary(rs.getInt("group_count"), rs.getInt("plant_count"), rs.getInt("observation_count"),
 					rs.getString("species"), Rows.longValue(rs, "seeds_sown"), Rows.longValue(rs, "sprouted"),
@@ -66,8 +67,49 @@ public class ExperimentService {
 		}
 	}
 
+	/** Throws 409 if the grow is archived. A null or unknown id passes. */
+	public void requireEditable(UUID id) {
+		if (id == null) {
+			return;
+		}
+		jdbc.sql("SELECT name FROM experiment WHERE id = :id AND archived_at IS NOT NULL")
+			.param("id", id)
+			.query(String.class)
+			.optional()
+			.ifPresent(name -> {
+				throw new ApiException(HttpStatus.CONFLICT, "“" + name + "” is archived. Unarchive it to make changes.");
+			});
+	}
+
+	/** Throws 409 if the row of {@code table} with this id belongs to an archived grow. */
+	public void requireEditableRow(String table, UUID rowId) {
+		List<UUID> owner = jdbc.sql("SELECT experiment_id FROM " + table + " WHERE id = :id")
+			.param("id", rowId)
+			.query((rs, n) -> Rows.uuid(rs, "experiment_id"))
+			.list();
+		if (!owner.isEmpty()) {
+			requireEditable(owner.getFirst());
+		}
+	}
+
+	/** Archives or unarchives the grow: its data stays, read-only while archived. */
+	@Transactional
+	public Experiment setArchived(UUID id, boolean archived, String source) {
+		int rows = jdbc.sql(archived
+				? "UPDATE experiment SET archived_at = coalesce(archived_at, now()), updated_at = now() WHERE id = :id"
+				: "UPDATE experiment SET archived_at = NULL, updated_at = now() WHERE id = :id")
+			.param("id", id)
+			.update();
+		if (rows == 0) {
+			throw ApiException.notFound("Experiment");
+		}
+		events.publishEvent(ChangeEvent.upsert("experiment", id, id, source));
+		return find(id).orElseThrow();
+	}
+
 	@Transactional
 	public Experiment upsert(UUID id, ExperimentInput in, String source) {
+		requireEditable(id);
 		checkLineage(id, in);
 		jdbc.sql("""
 				INSERT INTO experiment (id, name, hypothesis, status, start_date, end_date, notes, flasked, flasked_on, parent_id)
@@ -143,6 +185,7 @@ public class ExperimentService {
 	/** Deletes the experiment and, by cascade, its groups, plants and log entries. Its replates stay, without a parent. */
 	@Transactional
 	public void delete(UUID id, boolean keepPlants, String source) {
+		requireEditable(id);
 		if (keepPlants) {
 			// Release the plants into the inventory first, carrying over what their group knew about them.
 			// SET expressions all read the row as it was, so the subqueries still see the old group_id.

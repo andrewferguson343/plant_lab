@@ -88,6 +88,8 @@ public class ObservationService {
 
 	@Transactional
 	public Observation upsert(UUID id, ObservationInput in, String source) {
+		experiments.requireEditable(in.experimentId());
+		experiments.requireEditableRow("observation", id);
 		validate(in);
 		Environment env = in.environment() == null ? new Environment(null, null, null, null) : in.environment();
 		jdbc.sql("""
@@ -177,6 +179,7 @@ public class ObservationService {
 
 	@Transactional
 	public void delete(UUID id, String source) {
+		experiments.requireEditableRow("observation", id);
 		jdbc.sql("DELETE FROM observation WHERE id = :id RETURNING experiment_id")
 			.param("id", id)
 			.query(UUID.class)

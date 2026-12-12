@@ -10,7 +10,7 @@ function syncState() {
 
 export function Header({ view, cur }: { view: View; cur: string | null }) {
   const sync = syncState();
-  const nav: [string, View, string][] = [['#', 'exps', 'Grows'], ['#seeds', 'seeds', 'Seeds'], ['#plants', 'plants', 'Plants']];
+  const nav: [string, View, string][] = [['#', 'exps', 'Grows'], ['#inventory', 'stock', 'Inventory'], ['#plants', 'plants', 'Plants'], ['#seeds', 'seeds', 'Seeds']];
   return (
     <header className="top">
       <a className="brand" href="#" aria-label="Seed & Flask: all grows">

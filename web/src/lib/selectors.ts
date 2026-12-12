@@ -162,8 +162,8 @@ export function lotState(l: Lot) {
 
 /* plants */
 export const plantSp = (p: Plant) => [p.species || p.grpSpecies, p.variety || (p.species ? '' : p.grpVariety)].filter(Boolean).join(' · ');
-/** Marked as a mother, or has had cuttings taken from it. */
-export const isMother = (p: Plant) => p.mother || p.cuttings.length > 0;
+/** A mother plant, or one cuttings were taken from. */
+export const isMother = (p: Plant) => p.role === 'mother' || (p.cuttings?.length ?? 0) > 0;
 export const isCut = (g: Grp) => g.prop === 'cutting';
 /** What a count of this group means: seeds sprout, cuttings root. */
 export const took = (g: Grp) => (isCut(g) ? 'rooted' : 'germinated');

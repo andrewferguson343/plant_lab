@@ -31,6 +31,8 @@ export interface Exp {
   /** The flasked experiment this one is a replate of. */
   parent: string | null;
   parentName: string;
+  /** Set while archived: the grow is kept, read-only. */
+  archivedAt: string | null;
   createdAt: number;
   updatedAt: number;
   last?: number;
@@ -67,6 +69,8 @@ export interface Grp {
   /** Grown from seed, or taken as cuttings from a mother plant. For cuttings, sow is the day they were taken and sown how many. */
   prop: 'seed' | 'cutting';
   mother: Par;
+  /** Plants from this group moved into the inventory, if any. */
+  stock: { stockId: string; count: number; movedOn: string } | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -100,8 +104,8 @@ export interface Plant {
   grpSpecies: string;
   grpVariety: string;
   lotLabel: string;
-  /** Marked as a mother plant. One with cuttings taken from it is a mother too: see isMother. */
-  mother: boolean;
+  /** Mother plants are kept for taking cuttings; special plants are any other plant worth tracking one by one. */
+  role: 'mother' | 'special';
   cuttings: CuttingUse[];
   createdAt: number;
   updatedAt: number;
@@ -162,11 +166,41 @@ export interface Lot {
   storage: string;
   p1: Par;
   p2: Par;
+  /** Coated seed (clay or similar), for easier handling and sowing. */
+  pelleted: boolean;
   archived: boolean;
   notes: string;
   used: number;
   times: number;
   uses: SeedUse[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** One dated change to an inventory line. qty is signed; a recount also has countTo, the total counted. */
+export interface StockMove {
+  id: string;
+  stockId: string;
+  movedOn: string;
+  kind: 'grow' | 'bought' | 'sold' | 'died' | 'gave-away' | 'recount' | 'other';
+  qty: number;
+  countTo: number | null;
+  groupId: string | null;
+  experimentId: string | null;
+  experimentName: string | null;
+  groupName: string | null;
+  note: string;
+}
+
+/** An inventory line: plants of one species and variety, kept by count. */
+export interface Stock {
+  id: string;
+  species: string;
+  variety: string;
+  loc: string;
+  notes: string;
+  count: number;
+  moves: StockMove[];
   createdAt: number;
   updatedAt: number;
 }

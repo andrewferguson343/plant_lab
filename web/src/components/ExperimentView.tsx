@@ -1,6 +1,6 @@
 import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
 import { delLog } from '../lib/actions';
-import { openDialog, S, st } from '../lib/store';
+import { canChange, curId, openDialog, S, setArchived, st } from '../lib/store';
 import {
   aboutText, col, envText, grpsOf, gStats, isCut, logsOf, took, tookAll, parentName, PLANT_STATUS, plantsOf, replatesOf, STATUS, strat, type GStats,
 } from '../lib/selectors';
@@ -10,6 +10,8 @@ import { Curve } from './Curve';
 import { Figs, ParLink } from './ui';
 
 const P = (v: number) => Math.round(v) + '%';
+/** The grow on screen. */
+const e_id = () => curId();
 const cvar = (c: string) => ({ '--c': c }) as CSSProperties;
 
 export function ExperimentView({ id }: { id: string }) {
@@ -56,12 +58,24 @@ export function ExperimentView({ id }: { id: string }) {
               </p>
             )}
             <p className="finding">{finding(groups, ranked)}</p>
-            {st.canEdit && (
+            {e.archivedAt && (
+              <div className="archived">
+                <span>Archived {fdy(e.archivedAt.slice(0, 10))}. Everything is kept, read-only.</span>
+                {st.canEdit && <button className="small" onClick={() => setArchived(e, false)}>Unarchive</button>}
+              </div>
+            )}
+            {canChange(e.id) && (
               <div className="acts">
                 <button className="pri" onClick={() => openDialog({ type: 'log' })}>Log observation</button>
                 <button onClick={() => openDialog({ type: 'grp' })}>Add group</button>
                 {e.flasked && <button onClick={() => openDialog({ type: 'exp', parentId: e.id })}>Replate</button>}
                 <button className="ghost" onClick={() => openDialog({ type: 'exp', id: e.id })}>Edit grow</button>
+                <button className="ghost" onClick={() => setArchived(e, true)}>Archive</button>
+              </div>
+            )}
+            {e.archivedAt && st.canEdit && e.flasked && (
+              <div className="acts">
+                <button onClick={() => openDialog({ type: 'exp', parentId: e.id })}>Replate</button>
               </div>
             )}
             <Figs items={[
@@ -88,11 +102,11 @@ export function ExperimentView({ id }: { id: string }) {
         <div className="wrap">
           <div className="head">
             <h2>Plant groups</h2>
-            {st.canEdit && <button onClick={() => openDialog({ type: 'grp' })}>Add group</button>}
+            {canChange(e_id()) && <button onClick={() => openDialog({ type: 'grp' })}>Add group</button>}
           </div>
           <div className="groups">
             {groups.map((g) => <GroupCard key={g.id} g={g} s={stats.get(g.id)!} />)}
-            {st.canEdit && <button className="add" onClick={() => openDialog({ type: 'grp' })}>+ Add a plant group</button>}
+            {canChange(e_id()) && <button className="add" onClick={() => openDialog({ type: 'grp' })}>+ Add a plant group</button>}
           </div>
         </div>
       </section>
@@ -103,7 +117,7 @@ export function ExperimentView({ id }: { id: string }) {
           <div>
             <div className="head">
               <h2>Plants</h2>
-              {st.canEdit && <button onClick={() => openDialog({ type: 'plant', kind: 'plant' })}>Add plant</button>}
+              {canChange(e_id()) && <button onClick={() => openDialog({ type: 'plant', kind: 'plant' })}>Add plant</button>}
             </div>
             <ExpPlants id={id} />
           </div>
@@ -114,7 +128,7 @@ export function ExperimentView({ id }: { id: string }) {
 }
 
 function finding(groups: Grp[], ranked: { g: Grp; s: GStats }[]) {
-  if (!groups.length) return st.canEdit ? 'Add a plant group to get started.' : 'No plant groups yet.';
+  if (!groups.length) return canChange(e_id()) ? 'Add a plant group to get started.' : 'No plant groups yet.';
   if (!ranked.length) return groups.some(isCut) ? 'Nothing counted yet.' : 'No germination counted yet.';
   if (ranked.length === 1) {
     const x = ranked[0];
@@ -153,6 +167,7 @@ function GroupCard({ g, s }: { g: Grp; s: GStats }) {
     <>{fdy(g.sow)}{s.day != null && <span className="st">{s.day < 0 ? `In ${-s.day} d` : `Day ${s.day}`}</span>}</>
   ) : 'Not set']);
   if (g.loc) rows.push(['Location', g.loc]);
+  if (g.stock) rows.push(['Inventory', <a href="#inventory">{g.stock.count} moved in {fdy(g.stock.movedOn)}</a>]);
 
   return (
     <article className="grp" style={cvar(col(g))}>
@@ -181,10 +196,17 @@ function GroupCard({ g, s }: { g: Grp; s: GStats }) {
         ))}
       </dl>
       {g.notes && <p className="note mut" style={{ fontSize: 15 }}>{g.notes}</p>}
-      {st.canEdit && (
+      {canChange(e_id()) && (
         <div className="row">
           <button className="small pri" onClick={() => openDialog({ type: 'log', about: 'g:' + g.id })}>Log count</button>
           <button className="small ghost" onClick={() => openDialog({ type: 'grp', id: g.id })}>Edit</button>
+        </div>
+      )}
+      {st.canEdit && (
+        <div className="row">
+          <button className="small ghost" onClick={() => openDialog({ type: 'tostock', groupId: g.id })}>
+            {g.stock ? 'Change inventory move' : 'Move to inventory'}
+          </button>
         </div>
       )}
     </article>
@@ -209,7 +231,7 @@ function Timeline({ e, groups, logs }: { e: Exp; groups: Grp[]; logs: Log[] }) {
     <div>
       <div className="head">
         <h2>Lab log</h2>
-        {st.canEdit && <button className="pri" onClick={() => openDialog({ type: 'log' })}>Log observation</button>}
+        {canChange(e_id()) && <button className="pri" onClick={() => openDialog({ type: 'log' })}>Log observation</button>}
       </div>
       <div className="filters">
         <select aria-label="Filter log by group" value={fg} onChange={(ev) => { setFg(ev.target.value); setShowAll(false); }}>
@@ -267,7 +289,7 @@ function Entry({ l, e }: { l: Log; e: Exp }) {
             ))}
           </div>
         )}
-        {st.canEdit && (
+        {canChange(e_id()) && (
           <div className="la">
             <button className="link" onClick={() => openDialog({ type: 'log', id: l.id })}>Edit</button>
             <button className="link danger" onClick={() => delLog(l.id)}>Delete</button>
@@ -280,7 +302,7 @@ function Entry({ l, e }: { l: Log; e: Exp }) {
 
 function ExpPlants({ id }: { id: string }) {
   const ps = plantsOf(id);
-  if (!ps.length) return <p className="emptyl">No individual plants yet.{st.canEdit && ' Add one when a seedling earns its own tag.'}</p>;
+  if (!ps.length) return <p className="emptyl">No individual plants yet.{canChange(e_id()) && ' Add one when a seedling earns its own tag.'}</p>;
   return (
     <div className="scroll">
       <table className="stack">
@@ -299,7 +321,7 @@ function ExpPlants({ id }: { id: string }) {
                 <td data-l="Location">{p.loc}</td>
                 <td data-l="Notes">{p.notes}</td>
                 <td data-l="">
-                  {st.canEdit && <button className="small ghost" onClick={() => openDialog({ type: 'plant', id: p.id, kind: 'plant' })}>Edit</button>}
+                  {canChange(e_id()) && <button className="small ghost" onClick={() => openDialog({ type: 'plant', id: p.id, kind: 'plant' })}>Edit</button>}
                 </td>
               </tr>
             );

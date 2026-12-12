@@ -4,10 +4,11 @@ import { errText } from '../lib/api';
 import {
   closeDialog, convertShown, curId, fromC, loadInv, loadLots, loadPicks, picks, put, S, setUnit, st, toast, toC, unit, type Dialog,
 } from '../lib/store';
-import { fmtQty, GONE, grpsOf, isMother, lotName, parLabel, pickLabel } from '../lib/selectors';
+import { fmtQty, grpsOf, lotName, parLabel, pickLabel } from '../lib/selectors';
 import type { Grp } from '../lib/types';
 import { iv, num, stamp, uid } from '../lib/util';
-import { LotOptions, Modal, PlantPicks } from '../components/ui';
+import { LotOptions, Modal, MotherPicks, PlantPicks } from '../components/ui';
+import { Suggest } from '../components/Suggest';
 
 export const METHOD_OPTIONS = (
   <>
@@ -16,8 +17,6 @@ export const METHOD_OPTIONS = (
     <option value="outdoor">Outdoor / winter sown</option><option value="other">Other</option>
   </>
 );
-const MEDIA = ['Seed-starting mix', 'Peat + perlite 1:1', 'Coco coir', 'Coco coir + perlite', 'Vermiculite', 'Perlite', 'Sand',
-  'Paper towel', 'Sphagnum moss', 'Rockwool', 'Peat pellet', 'Agar'];
 
 export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
   const cur = curId()!;
@@ -86,9 +85,6 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
     }
     set(p);
   };
-  // Mothers first, then the other living plants.
-  const motherOpts = [...picks.entries()].filter(([, p]) => !GONE.has(p.status))
-    .sort(([a, pa], [b, pb]) => Number(isMother(pb)) - Number(isMother(pa)) || a.localeCompare(b, undefined, { numeric: true }));
 
   const lot = S.lot.get(f.lot);
   let hint = '', over = false;
@@ -110,7 +106,7 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
     ev.preventDefault();
     const lotDoc = cut ? undefined : S.lot.get(f.lot);
     const doc: Grp = {
-      ...(edit as Grp),
+      ...(edit ?? { stock: null }),
       id: edit?.id || uid(), exp: edit?.exp || cur, name: f.name.trim(), color: f.color, control: f.control,
       species: f.species.trim(), variety: f.variety.trim(), medium: f.medium.trim(),
       strat: { method: f.method, start: f.sStart || null, days: num(f.sDays), temp: toC(num(f.sTemp)) },
@@ -132,7 +128,7 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
       <form onSubmit={submit}>
         <h2>{edit ? 'Edit group' : 'New plant group'}</h2>
         <div className="two">
-          <label>Group name<input required maxLength={80} placeholder="e.g. 30 d cold-moist" value={f.name} onChange={(ev) => set({ name: ev.target.value })} /></label>
+          <label>Group name<input required maxLength={80} value={f.name} onChange={(ev) => set({ name: ev.target.value })} /></label>
           <label>Colour
             <span className="sw">
               {[0, 1, 2, 3, 4, 5].map((c) => (
@@ -156,11 +152,9 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
         {cut ? (
           <>
             <label>Mother plant
-              <input list="motherPicks" autoComplete="off" placeholder="Tracked plant or any name" value={f.mother} onChange={(ev) => pickMother(ev.target.value)} />
+              <input list="motherPicks" autoComplete="off" value={f.mother} onChange={(ev) => pickMother(ev.target.value)} />
             </label>
-            <datalist id="motherPicks">
-              {motherOpts.map(([label, p]) => <option key={label} value={label}>{isMother(p) ? 'Mother plant' : ''}</option>)}
-            </datalist>
+            <MotherPicks />
             <p className="hint" style={{ marginTop: -6 }}>Pick a tracked plant to link the cuttings to it, or type a name, such as a friend's plant.</p>
           </>
         ) : (
@@ -174,20 +168,20 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
           </>
         )}
         <div className="two">
-          <label>Species<input placeholder="e.g. Asclepias tuberosa" value={f.species} onChange={(ev) => set({ species: ev.target.value })} /></label>
-          <label>Variety or seed source<input placeholder="e.g. Prairie Moon, lot 2025" value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
+          <label>Species<input list="sug-species" autoComplete="off" value={f.species} onChange={(ev) => set({ species: ev.target.value })} /></label>
+          <label>Variety or seed source<input list="sug-variety" autoComplete="off" value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
         </div>
         {!cut && <fieldset>
           <legend>Parents, for a hybrid seed lot</legend>
           <div className="two">
-            <label>Parent 1 (seed)<input list="plantPicks" autoComplete="off" placeholder="Tracked plant or any name" value={f.p1} onChange={(ev) => set({ p1: ev.target.value })} /></label>
-            <label>Parent 2 (pollen)<input list="plantPicks" autoComplete="off" placeholder="Tracked plant or any name" value={f.p2} onChange={(ev) => set({ p2: ev.target.value })} /></label>
+            <label>Parent 1 (seed)<input list="plantPicks" autoComplete="off" value={f.p1} onChange={(ev) => set({ p1: ev.target.value })} /></label>
+            <label>Parent 2 (pollen)<input list="plantPicks" autoComplete="off" value={f.p2} onChange={(ev) => set({ p2: ev.target.value })} /></label>
           </div>
           <p className="hint">Pick a tracked plant from any grow to link the lineage, or type a name such as Cherokee Purple. Leave both empty if this lot is not a cross.</p>
         </fieldset>}
         <PlantPicks />
-        <label>Planting medium<input list="media" placeholder="e.g. Peat + perlite 1:1" value={f.medium} onChange={(ev) => set({ medium: ev.target.value })} /></label>
-        <datalist id="media">{MEDIA.map((m) => <option key={m} value={m} />)}</datalist>
+        <label>Planting medium<input list="sug-media" autoComplete="off" value={f.medium} onChange={(ev) => set({ medium: ev.target.value })} /></label>
+        <Suggest species={f.species} />
         {!cut && <fieldset>
           <legend>Stratification{' '}
             <select aria-label="Temperature unit" value={unit} onChange={(ev) => changeUnit(ev.target.value as 'F' | 'C')}>
@@ -204,13 +198,13 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
           </div>
         </fieldset>}
         <label>{cut ? 'Rooting treatment' : 'Other pretreatment'}
-          <input placeholder={cut ? 'e.g. IBA 0.3% powder, willow water, bottom heat' : 'e.g. 24 h soak, scarified, GA3 500 ppm'} value={f.pre} onChange={(ev) => set({ pre: ev.target.value })} />
+          <input value={f.pre} onChange={(ev) => set({ pre: ev.target.value })} />
         </label>
         <div className="two">
           <label>{cut ? 'Cuttings taken on' : 'Sown / into germination conditions'}<input type="date" value={f.sow} onChange={(ev) => set({ sow: ev.target.value })} /></label>
           <label>{cut ? 'Cuttings taken' : 'Seeds sown'}<input type="number" min={0} inputMode="numeric" value={f.sown} onChange={(ev) => set({ sown: ev.target.value })} /></label>
         </div>
-        <label>Location and conditions<input placeholder="e.g. Shelf 2, heat mat, 16 h LED" value={f.loc} onChange={(ev) => set({ loc: ev.target.value })} /></label>
+        <label>Location and conditions<input list="sug-loc" autoComplete="off" value={f.loc} onChange={(ev) => set({ loc: ev.target.value })} /></label>
         <label>Notes<textarea rows={2} value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} /></label>
         <footer>
           {edit && <button type="button" className="ghost danger" onClick={() => { close(); deleteGrp(edit); }}>Delete group</button>}

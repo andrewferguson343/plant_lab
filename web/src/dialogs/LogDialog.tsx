@@ -128,7 +128,7 @@ export function LogDialog({ d }: { d: Extract<Dialog, { type: 'log' }> }) {
       }
     }
     const doc: Log = {
-      ...(edit as Log), id: edit?.id || uid(), exp: edit?.exp || cur, date,
+      ...(edit ?? {}), id: edit?.id || uid(), exp: edit?.exp || cur, date,
       grp: about.startsWith('g:') ? about.slice(2) : null, plant: about.startsWith('p:') ? about.slice(2) : null,
       counts: out, env: e, note: n, photos: ids, createdAt: edit?.createdAt || stamp(), updatedAt: stamp(),
     };
@@ -195,7 +195,7 @@ export function LogDialog({ d }: { d: Extract<Dialog, { type: 'log' }> }) {
             </label>
           </div>
         </fieldset>
-        <label>Notes<textarea rows={3} placeholder="What did you see? Mould, damping off, true leaves…" value={note} onChange={(ev) => setNote(ev.target.value)} /></label>
+        <label>Notes<textarea rows={3} value={note} onChange={(ev) => setNote(ev.target.value)} /></label>
         <div style={{ display: 'grid', gap: 8 }}>
           <span className="hint" style={{ fontWeight: 600, fontSize: 14 }}>Photos</span>
           <div className="ph">

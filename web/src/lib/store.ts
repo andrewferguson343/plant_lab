@@ -4,8 +4,8 @@
  * Other devices' changes arrive as server-sent events.
  */
 import { useSyncExternalStore } from 'react';
-import { api, CID, fromApi, toApi } from './api';
-import type { Exp, Grp, Log, Lot, Plant } from './types';
+import { api, CID, errText, fromApi, toApi } from './api';
+import type { Exp, Grp, Log, Lot, Plant, Stock } from './types';
 import { r1 } from './util';
 
 export interface Docs {
@@ -14,20 +14,22 @@ export interface Docs {
   plant: Plant;
   log: Log;
   lot: Lot;
-  /** The plant inventory: every plant, in an experiment or not. */
+  /** Every individually tracked plant (mothers and special plants), in a grow or not. */
   inv: Plant;
+  /** Inventory lines: plants kept by count. */
+  stock: Stock;
 }
 export type Kind = keyof Docs;
 
-const PATHS: Record<Kind, string> = { exp: 'experiments', grp: 'groups', plant: 'plants', log: 'observations', lot: 'seed-lots', inv: 'plants' };
+const PATHS: Record<Kind, string> = { exp: 'experiments', grp: 'groups', plant: 'plants', log: 'observations', lot: 'seed-lots', inv: 'plants', stock: 'stock' };
 
 export const S: { [K in Kind]: Map<string, Docs[K]> } = {
-  exp: new Map(), grp: new Map(), plant: new Map(), log: new Map(), lot: new Map(), inv: new Map(),
+  exp: new Map(), grp: new Map(), plant: new Map(), log: new Map(), lot: new Map(), inv: new Map(), stock: new Map(),
 };
 
 export const st = {
-  loaded: { exp: false, lot: false, inv: false },
-  loadFail: { lot: false, inv: false },
+  loaded: { exp: false, lot: false, inv: false, stock: false },
+  loadFail: { lot: false, inv: false, stock: false },
   loadErr: false,
   /** The experiment whose groups, plants and log are in S. */
   expLoaded: null as string | null,
@@ -164,6 +166,52 @@ export async function pool(tasks: (() => Promise<unknown>)[], n = 4) {
   }));
 }
 
+/** Archives or unarchives a grow. Archiving offers Undo. */
+export async function setArchived(e: Exp, archived: boolean) {
+  try {
+    const r = await serial('exp' + e.id, () => api('POST', `/api/experiments/${e.id}/${archived ? 'archive' : 'unarchive'}`));
+    S.exp.set(e.id, fromApi.exp(r));
+    emit();
+  } catch (err) {
+    toast(errText(err));
+    return;
+  }
+  if (archived) toast(`Archived “${e.name}”`, () => setArchived(e, false));
+}
+
+/* ---------- inventory counts ---------- */
+const putLine = (line: unknown) => {
+  const l = fromApi.stock(line);
+  S.stock.set(l.id, l);
+  emit();
+  return l;
+};
+
+/** Moves a group's plants into the inventory line for its species and variety. One move per group: again edits it. */
+export async function moveToStock(g: Grp, body: { species: string; variety: string; count: number; movedOn: string; note: string }) {
+  const l = putLine(await serial('tostock' + g.id, () =>
+    api('PUT', `/api/groups/${g.id}/stock`, JSON.stringify(body), { 'Content-Type': 'application/json' })));
+  if (S.grp.has(g.id)) S.grp.set(g.id, { ...S.grp.get(g.id)!, stock: { stockId: l.id, count: body.count, movedOn: body.movedOn } });
+  if (st.loaded.stock) loadStock(); // the line it came from, if it moved
+  emit();
+  return l;
+}
+export async function unmoveFromStock(g: Grp) {
+  await serial('tostock' + g.id, () => api('DELETE', `/api/groups/${g.id}/stock`));
+  if (S.grp.has(g.id)) S.grp.set(g.id, { ...S.grp.get(g.id)!, stock: null });
+  if (st.loaded.stock) loadStock();
+  emit();
+}
+/** Records a change to a line's count. amount: how many for bought/sold/died/gave-away, signed for other, the new total for recount. */
+export async function recordMove(id: string, body: { stockId: string; movedOn: string; kind: string; amount: number; note: string }) {
+  return putLine(await serial('move' + id, () =>
+    api('PUT', `/api/stock-moves/${id}`, JSON.stringify(body), { 'Content-Type': 'application/json' })));
+}
+export async function deleteMove(stockId: string, id: string) {
+  await serial('move' + id, () => api('DELETE', `/api/stock-moves/${id}`));
+  return putLine(await api('GET', `/api/stock/${stockId}`));
+}
+
 /* ---------- reads ---------- */
 function toMap<K extends Kind>(k: K, list: unknown[]): Map<string, Docs[K]> {
   const f = fromApi[k] as (j: unknown) => Docs[K];
@@ -206,8 +254,8 @@ export async function loadExp(id: string) {
 }
 
 /* Inventory lists load on demand: one request in flight per kind, failures remembered so the page doesn't spin. */
-const loading: Partial<Record<'lot' | 'inv', Promise<void> | null>> = {};
-function loadKind(k: 'lot' | 'inv', url: string) {
+const loading: Partial<Record<'lot' | 'inv' | 'stock', Promise<void> | null>> = {};
+function loadKind(k: 'lot' | 'inv' | 'stock', url: string) {
   return (loading[k] ||= (async () => {
     try {
       S[k] = toMap(k, await api('GET', url)) as never;
@@ -223,11 +271,12 @@ function loadKind(k: 'lot' | 'inv', url: string) {
 }
 export const loadLots = () => loadKind('lot', '/api/seed-lots');
 export const loadInv = () => loadKind('inv', '/api/plants');
+export const loadStock = () => loadKind('stock', '/api/stock');
 
-export type View = 'exps' | 'seeds' | 'plants';
+export type View = 'exps' | 'seeds' | 'plants' | 'stock';
 export function viewOf(hash: string): View {
   const h = hash.slice(1);
-  return h === 'seeds' ? 'seeds' : h === 'plants' ? 'plants' : 'exps';
+  return h === 'seeds' ? 'seeds' : h === 'plants' ? 'plants' : h === 'inventory' ? 'stock' : 'exps';
 }
 
 /** Starts whatever load the current page still needs. Safe to call on every render. */
@@ -236,6 +285,7 @@ export function ensureLoaded() {
   const view = viewOf(location.hash), cur = curId();
   if (view === 'seeds' && !st.loaded.lot && !st.loadFail.lot) loadLots();
   if (view === 'plants' && !st.loaded.inv && !st.loadFail.inv) loadInv();
+  if (view === 'stock' && !st.loaded.stock && !st.loadFail.stock) loadStock();
   if (view === 'exps' && cur && st.expLoaded !== cur && st.expFail !== cur) loadExp(cur);
 }
 
@@ -251,13 +301,35 @@ export async function loadPicks(label: (p: Plant) => string) {
   }
 }
 
+/* ---------- quick picks for free-text fields, from everything entered so far ---------- */
+export interface Suggestions {
+  species: string[];
+  varieties: { species: string; variety: string }[];
+  media: string[];
+  locations: string[];
+  storage: string[];
+  suppliers: string[];
+  origins: string[];
+}
+export let sug: Suggestions = { species: [], varieties: [], media: [], locations: [], storage: [], suppliers: [], origins: [] };
+export async function loadSuggestions() {
+  try {
+    sug = await api<Suggestions>('GET', '/api/suggestions');
+    emit();
+  } catch {
+    /* the fields still take free text */
+  }
+}
+
 /* ---------- dialogs, confirm, toast ---------- */
 export type Dialog =
-  | { type: 'exp'; id?: string | null; parentId?: string | null }
+  | { type: 'exp'; id?: string | null; parentId?: string | null; cuttingsFrom?: string | null }
   | { type: 'grp'; id?: string | null }
   | { type: 'log'; id?: string | null; about?: string }
   | { type: 'plant'; id?: string | null; kind: 'plant' | 'inv' }
   | { type: 'lot'; id?: string | null }
+  | { type: 'stock'; id?: string | null }
+  | { type: 'tostock'; groupId: string }
   | { type: 'export' }
   | { type: 'photo'; id: string };
 
@@ -279,10 +351,18 @@ export const ui = {
   toast: null as Toast | null,
 };
 
-const READ_ONLY_DIALOGS = new Set(['export', 'photo']);
+const READ_ONLY_DIALOGS = new Set(['export', 'photo', 'stock']);
+/** Whether this visitor can change things in the grow: signed in (or no password), and the grow isn't archived. */
+export const canChange = (expId: string | null | undefined) => st.canEdit && !(expId && S.exp.get(expId)?.archivedAt);
+
 export function openDialog(d: Dialog) {
   if (!st.loaded.exp) return;
   if (!st.canEdit && !READ_ONLY_DIALOGS.has(d.type)) return;
+  // nothing in an archived grow opens for editing
+  const cur = curId();
+  if ((d.type === 'grp' || d.type === 'log' || (d.type === 'plant' && d.kind === 'plant')) && !canChange(cur)) return;
+  if (d.type === 'exp' && d.id && !canChange(d.id)) return;
+  if (d.type === 'plant' && d.id && d.kind === 'inv' && !canChange(S.inv.get(d.id)?.exp)) return;
   ui.dialog = d;
   emit();
 }
@@ -356,11 +436,14 @@ export function start() {
     } else if (h === '#plants') {
       st.loadFail.inv = false;
       loadInv();
+    } else if (h === '#inventory') {
+      st.loadFail.stock = false;
+      loadStock();
     } else if (!h.startsWith('#e-')) loadAll();
     emit();
   });
 
-  let pendingAll = false, pendingExp = false, pendingLots = false, pendingInv = false;
+  let pendingAll = false, pendingExp = false, pendingLots = false, pendingInv = false, pendingStock = false;
   let syncT: ReturnType<typeof setTimeout> | undefined;
   const es = new EventSource('/api/events');
   es.onopen = () => {
@@ -371,10 +454,11 @@ export function start() {
     if (again || !st.loaded.exp) loadAll();
     if (again) loadSession();
     if (again) {
-      st.loadFail.lot = st.loadFail.inv = false;
+      st.loadFail.lot = st.loadFail.inv = st.loadFail.stock = false;
       st.expFail = null;
       if (st.loaded.lot) loadLots();
       if (st.loaded.inv) loadInv();
+      if (st.loaded.stock) loadStock();
     }
   };
   es.onerror = () => {
@@ -393,10 +477,17 @@ export function start() {
     // groups move seed stock and rename sowing history; plants, groups and experiments show in the plant list
     if (m.entity === 'seedlot' || m.entity === 'group' || m.entity === 'experiment') pendingLots = true;
     if (m.entity === 'plant' || m.entity === 'group' || m.entity === 'experiment') pendingInv = true;
+    if (m.entity === 'stock') {
+      pendingStock = true;
+      return schedule();
+    }
     if (m.entity === 'seedlot') {
       if (cur && [...S.grp.values()].some((g) => g.lot === m.id)) pendingExp = true;
     } else if (m.entity === 'experiment' || !cur) pendingAll = true;
     else if (m.experimentId === cur) pendingExp = true;
+    schedule();
+  };
+  function schedule() {
     clearTimeout(syncT);
     syncT = setTimeout(() => {
       const c = curId();
@@ -404,9 +495,10 @@ export function start() {
       else if (pendingExp && c && st.expLoaded === c) loadExp(c);
       if (pendingLots && st.loaded.lot) loadLots();
       if (pendingInv && st.loaded.inv) loadInv();
-      pendingAll = pendingExp = pendingLots = pendingInv = false;
+      if (pendingStock && st.loaded.stock) loadStock();
+      pendingAll = pendingExp = pendingLots = pendingInv = pendingStock = false;
     }, 250);
-  };
+  }
   loadSession();
   loadAll();
 }

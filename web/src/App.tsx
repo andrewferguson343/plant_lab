@@ -3,6 +3,7 @@ import { Empty } from './components/Empty';
 import { ExperimentsList } from './components/ExperimentsList';
 import { ExperimentView } from './components/ExperimentView';
 import { Header } from './components/Header';
+import { InventoryView } from './components/InventoryView';
 import { PlantsView } from './components/PlantsView';
 import { SeedsView } from './components/SeedsView';
 import { Gate } from './components/ui';
@@ -12,14 +13,20 @@ import { LogDialog } from './dialogs/LogDialog';
 import { LotDialog } from './dialogs/LotDialog';
 import { ConfirmDialog, ExportDialog, PhotoDialog, ToastBar } from './dialogs/Misc';
 import { PlantDialog } from './dialogs/PlantDialog';
+import { StockDialog } from './dialogs/StockDialog';
+import { ToStockDialog } from './dialogs/ToStockDialog';
 import { curId, ensureLoaded, S, st, ui, useStore, viewOf } from './lib/store';
 
-/* Pages are picked by the URL hash: # experiments, #e-<id> one experiment, #seeds, #plants. */
+/* Pages are picked by the URL hash: # grows, #e-<id> one grow, #inventory, #plants, #seeds. */
 function Page({ view, cur }: { view: ReturnType<typeof viewOf>; cur: string | null }) {
   if (!st.loaded.exp) return <Gate msg={st.loadErr ? "Can't reach the Seed & Flask server. Retrying…" : 'Opening your lab…'} />;
   if (view === 'seeds') {
     if (st.loaded.lot) return <SeedsView />;
     return <Gate msg={st.loadFail.lot ? "Couldn't load the seed inventory. It will retry when the connection is back." : 'Opening seed inventory…'} />;
+  }
+  if (view === 'stock') {
+    if (st.loaded.stock) return <InventoryView />;
+    return <Gate msg={st.loadFail.stock ? "Couldn't load the inventory. It will retry when the connection is back." : 'Opening inventory…'} />;
   }
   if (view === 'plants') {
     if (st.loaded.inv) return <PlantsView />;
@@ -47,6 +54,8 @@ function ActiveDialog() {
     case 'log': return curId() ? <LogDialog key={key} d={d} /> : null;
     case 'plant': return <PlantDialog key={key} d={d} />;
     case 'lot': return <LotDialog key={key} d={d} />;
+    case 'stock': return <StockDialog key={key} d={d} />;
+    case 'tostock': return <ToStockDialog key={key} d={d} />;
     case 'export': return <ExportDialog key={key} d={d} />;
     case 'photo': return <PhotoDialog key={key} d={d} />;
   }

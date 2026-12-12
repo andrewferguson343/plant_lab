@@ -95,7 +95,7 @@ public class SeedLotService {
 					new Stratification(rs.getString("strat_method"), null, Rows.integer(rs, "strat_days"),
 							Rows.decimal(rs, "strat_temp_c")),
 					rs.getString("storage"), ParentResolver.read(rs, "parent1"), ParentResolver.read(rs, "parent2"),
-					rs.getBoolean("archived"), rs.getString("notes"), rs.getLong("seeds_used"),
+					rs.getBoolean("pelleted"), rs.getBoolean("archived"), rs.getString("notes"), rs.getLong("seeds_used"),
 					rs.getInt("times_used"), uses.getOrDefault(lotId, List.of()), Rows.timestamp(rs, "created_at"),
 					Rows.timestamp(rs, "updated_at"));
 		}).list();
@@ -116,10 +116,10 @@ public class SeedLotService {
 		jdbc.sql("""
 				INSERT INTO seed_lot (id, species, variety, source_type, source, lot_code, acquired_on, harvest_year,
 				  quantity, unit, low_stock_at, germ_test_pct, germ_tested_on, strat_method, strat_days, strat_temp_c,
-				  storage, parent1_plant_id, parent1_name, parent2_plant_id, parent2_name, archived, notes)
+				  storage, parent1_plant_id, parent1_name, parent2_plant_id, parent2_name, pelleted, archived, notes)
 				VALUES (:id, :species, :variety, :sourceType, :source, :lotCode, :acquiredOn, :harvestYear,
 				  :quantity, :unit, :lowStockAt, :germTestPct, :germTestedOn, :stratMethod, :stratDays, :stratTemp,
-				  :storage, :p1Plant, :p1Name, :p2Plant, :p2Name, :archived, :notes)
+				  :storage, :p1Plant, :p1Name, :p2Plant, :p2Name, :pelleted, :archived, :notes)
 				ON CONFLICT (id) DO UPDATE SET
 				  species = EXCLUDED.species, variety = EXCLUDED.variety, source_type = EXCLUDED.source_type,
 				  source = EXCLUDED.source, lot_code = EXCLUDED.lot_code, acquired_on = EXCLUDED.acquired_on,
@@ -129,7 +129,7 @@ public class SeedLotService {
 				  strat_days = EXCLUDED.strat_days, strat_temp_c = EXCLUDED.strat_temp_c, storage = EXCLUDED.storage,
 				  parent1_plant_id = EXCLUDED.parent1_plant_id, parent1_name = EXCLUDED.parent1_name,
 				  parent2_plant_id = EXCLUDED.parent2_plant_id, parent2_name = EXCLUDED.parent2_name,
-				  archived = EXCLUDED.archived, notes = EXCLUDED.notes, updated_at = now()
+				  pelleted = EXCLUDED.pelleted, archived = EXCLUDED.archived, notes = EXCLUDED.notes, updated_at = now()
 				""")
 			.param("id", id)
 			.param("species", in.species().strip())
@@ -152,6 +152,7 @@ public class SeedLotService {
 			.param("p1Name", p1.name(), Types.VARCHAR)
 			.param("p2Plant", p2.plantId(), Types.OTHER)
 			.param("p2Name", p2.name(), Types.VARCHAR)
+			.param("pelleted", in.pelleted())
 			.param("archived", in.archived())
 			.param("notes", Rows.text(in.notes()), Types.VARCHAR)
 			.update();

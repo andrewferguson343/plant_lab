@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { deletePlant } from '../lib/actions';
 import { api, errText, fromApi } from '../lib/api';
-import { closeDialog, curId, loadLots, put, S, st, toast, type Dialog } from '../lib/store';
+import { closeDialog, curId, loadLots, openDialog, put, S, st, toast, type Dialog } from '../lib/store';
 import { grpsOf, isCut, lotName, parName, SORDER } from '../lib/selectors';
 import type { Grp, Plant } from '../lib/types';
 import { fdy, plural, stamp, today, uid } from '../lib/util';
 import { LotOptions, Modal } from '../components/ui';
+import { Suggest } from '../components/Suggest';
 
 /** Groups of any experiment: from the store for the open one, fetched for others. */
 const grpCache = new Map<string, Grp[]>();
@@ -31,7 +32,7 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
     exp: (edit ? p.exp : d.kind === 'plant' ? curId() : null) || '',
     grp: p.grp || '',
     species: p.species || '', variety: p.variety || '', since: p.since || today(), loc: p.loc || '',
-    source: p.source || '', acq: p.acq || '', lot: p.lot || '', notes: p.notes || '', mother: !!p.mother,
+    source: p.source || '', acq: p.acq || '', lot: p.lot || '', notes: p.notes || '', role: (p.role || 'special') as Plant['role'],
   });
   const cuttings = p.cuttings || [];
   const set = (x: Partial<typeof f>) => setF((o) => ({ ...o, ...x }));
@@ -64,7 +65,8 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
     };
   }, [f.exp]);
 
-  const exps = [...S.exp.values()].sort((a, b) => (SORDER[a.status] ?? 3) - (SORDER[b.status] ?? 3) || a.name.localeCompare(b.name));
+  // a plant can't move into an archived grow
+  const exps = [...S.exp.values()].filter((e) => !e.archivedAt || e.id === f.exp).sort((a, b) => (SORDER[a.status] ?? 3) - (SORDER[b.status] ?? 3) || a.name.localeCompare(b.name));
 
   const submit = (ev: FormEvent) => {
     ev.preventDefault();
@@ -73,13 +75,13 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
     const grp = eid ? groups.find((g) => g.id === f.grp) : undefined;
     const from = f.source.trim() || (grp && isCut(grp) && grp.mother ? `Cutting from ${parName(grp.mother)}` : '');
     const doc: Plant = {
-      ...(edit || { grpName: '', grpSpecies: '', grpVariety: '' }),
+      ...(edit || { grpName: '', grpSpecies: '', grpVariety: '', cuttings: [] }),
       id: edit?.id || uid(), exp: eid, tag: f.tag.trim(), grp: eid ? f.grp || null : null, status: f.status, since: f.since || null,
-      notes: f.notes.trim(), species: f.species.trim(), variety: f.variety.trim(), loc: f.loc.trim(), source: from, mother: f.mother,
+      notes: f.notes.trim(), species: f.species.trim(), variety: f.variety.trim(), loc: f.loc.trim(), source: from, role: f.role,
       acq: f.acq || null, lot, expName: eid ? S.exp.get(eid)?.name || '' : '',
       lotLabel: lot && S.lot.has(lot) ? lotName(S.lot.get(lot)!) : edit?.lotLabel || '',
       createdAt: edit?.createdAt || stamp(), updatedAt: stamp(),
-    } as Plant;
+    };
     put(d.kind, doc).catch((err) => toast(errText(err)));
     close();
   };
@@ -88,8 +90,18 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
     <Modal onClose={close}>
       <form onSubmit={submit}>
         <h2>{edit ? 'Edit plant' : 'Add plant'}</h2>
+        <label>Kind of plant
+          <select value={f.role} onChange={(ev) => set({ role: ev.target.value as Plant['role'] })}>
+            <option value="special">Special plant, tracked on its own</option>
+            <option value="mother">Mother plant, kept for taking cuttings</option>
+          </select>
+        </label>
+        <p className="hint" style={{ marginTop: -6 }}>
+          {cuttings.length && f.role !== 'mother' ? 'Cuttings were taken from it, so it counts as a mother either way. ' : ''}
+          Plants you just keep a count of go under Inventory.
+        </p>
         <div className="two">
-          <label>Tag or name<input required maxLength={60} placeholder="e.g. T2-04" value={f.tag} onChange={(ev) => set({ tag: ev.target.value })} /></label>
+          <label>Tag or name<input required maxLength={60} value={f.tag} onChange={(ev) => set({ tag: ev.target.value })} /></label>
           <label>Status
             <select value={f.status} onChange={(ev) => set({ status: ev.target.value })}>
               <option value="seedling">Seedling</option><option value="growing">Growing</option><option value="transplanted">Transplanted</option>
@@ -113,15 +125,15 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
           </label>
         </div>
         <div className="two">
-          <label>Species<input maxLength={200} placeholder="Blank uses the group's species" value={f.species} onChange={(ev) => set({ species: ev.target.value })} /></label>
-          <label>Variety<input maxLength={200} value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
+          <label>Species<input list="sug-species" autoComplete="off" maxLength={200} placeholder="Blank uses the group's species" value={f.species} onChange={(ev) => set({ species: ev.target.value })} /></label>
+          <label>Variety<input list="sug-variety" autoComplete="off" maxLength={200} value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
         </div>
         <div className="two">
           <label>Status since<input type="date" value={f.since} onChange={(ev) => set({ since: ev.target.value })} /></label>
-          <label>Location<input maxLength={300} placeholder="e.g. South bed, pot 12" value={f.loc} onChange={(ev) => set({ loc: ev.target.value })} /></label>
+          <label>Location<input list="sug-loc" autoComplete="off" maxLength={300} value={f.loc} onChange={(ev) => set({ loc: ev.target.value })} /></label>
         </div>
         <div className="two">
-          <label>Came from<input maxLength={200} placeholder="e.g. Nursery, cutting from AT-07" value={f.source} onChange={(ev) => set({ source: ev.target.value })} /></label>
+          <label>Came from<input list="sug-origins" autoComplete="off" maxLength={200} value={f.source} onChange={(ev) => set({ source: ev.target.value })} /></label>
           <label>Acquired<input type="date" value={f.acq} onChange={(ev) => set({ acq: ev.target.value })} /></label>
         </div>
         <label>Seed lot
@@ -129,11 +141,9 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
             <LotOptions current={f.lot || null} label={p.lotLabel} />
           </select>
         </label>
+        <Suggest species={f.species} />
         <label>Notes<textarea rows={2} value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} /></label>
-        <label className="chk">
-          <input type="checkbox" checked={f.mother || cuttings.length > 0} disabled={cuttings.length > 0}
-            onChange={(ev) => set({ mother: ev.target.checked })} /> Mother plant, kept for taking cuttings
-        </label>
+
         {cuttings.length > 0 && (
           <div>
             <h3 className="usesh">Cuttings taken from this plant</h3>
@@ -150,6 +160,7 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
         )}
         <footer>
           {edit && <button type="button" className="ghost danger" onClick={() => { close(); deletePlant(edit, d.kind); }}>Delete plant</button>}
+          {edit && <button type="button" onClick={() => { close(); openDialog({ type: 'exp', cuttingsFrom: edit.id }); }}>Take cuttings</button>}
           <button type="button" onClick={close}>Cancel</button>
           <button className="pri" type="submit">Save</button>
         </footer>

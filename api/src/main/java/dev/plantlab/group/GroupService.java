@@ -28,11 +28,13 @@ public class GroupService {
 			       p1.tag AS parent1_tag, p1.experiment_id AS parent1_experiment_id,
 			       p2.tag AS parent2_tag, p2.experiment_id AS parent2_experiment_id,
 			       pm.tag AS mother_tag, pm.experiment_id AS mother_experiment_id,
-			       NULLIF(concat_ws(' · ', sl.species, sl.variety, sl.lot_code), '') AS seed_lot_label
+			       NULLIF(concat_ws(' · ', sl.species, sl.variety, sl.lot_code), '') AS seed_lot_label,
+			       sm.stock_id AS stock_id, sm.qty AS stock_qty, sm.moved_on AS stock_moved_on
 			FROM treatment_group g
 			LEFT JOIN plant p1 ON p1.id = g.parent1_plant_id
 			LEFT JOIN plant p2 ON p2.id = g.parent2_plant_id
 			LEFT JOIN plant pm ON pm.id = g.mother_plant_id
+			LEFT JOIN stock_move sm ON sm.group_id = g.id
 			LEFT JOIN seed_lot sl ON sl.id = g.seed_lot_id
 			""";
 
@@ -45,6 +47,8 @@ public class GroupService {
 			rs.getString("location"), rs.getString("notes"), ParentResolver.read(rs, "parent1"), ParentResolver.read(rs, "parent2"),
 			Rows.uuid(rs, "seed_lot_id"), rs.getString("seed_lot_label"), rs.getString("propagation"),
 			ParentResolver.read(rs, "mother"),
+			Rows.uuid(rs, "stock_id") == null ? null
+					: new TreatmentGroup.StockTransfer(Rows.uuid(rs, "stock_id"), rs.getInt("stock_qty"), Rows.date(rs, "stock_moved_on")),
 			Rows.timestamp(rs, "created_at"), Rows.timestamp(rs, "updated_at"));
 
 	private final JdbcClient jdbc;
@@ -92,6 +96,8 @@ public class GroupService {
 	@Transactional
 	public TreatmentGroup upsert(UUID id, GroupInput in, String source) {
 		experiments.requireExists(in.experimentId());
+		experiments.requireEditable(in.experimentId());
+		experiments.requireEditableRow("treatment_group", id);
 		Stratification s = in.stratification();
 		ParentResolver.Resolved p1 = parents.resolve(in.parent1(), "Parent 1");
 		ParentResolver.Resolved p2 = parents.resolve(in.parent2(), "Parent 2");
@@ -212,6 +218,7 @@ public class GroupService {
 	 */
 	@Transactional
 	public void delete(UUID id, boolean keepPlants, String source) {
+		experiments.requireEditableRow("treatment_group", id);
 		if (keepPlants) {
 			// Plants stay in the experiment without a group, keeping what the group knew about them.
 			jdbc.sql("""

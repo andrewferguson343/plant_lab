@@ -36,11 +36,13 @@ public record SeedLotInput(
 		@Size(max = 200) String storage,
 		@Valid ParentInput parent1,
 		@Valid ParentInput parent2,
+		Boolean pelleted,
 		Boolean archived,
 		@Size(max = 20000) String notes) {
 
 	public SeedLotInput {
 		stratification = stratification == null ? Stratification.NONE : stratification;
+		pelleted = pelleted != null && pelleted;
 		archived = archived != null && archived;
 	}
 

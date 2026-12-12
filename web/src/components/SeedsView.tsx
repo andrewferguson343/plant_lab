@@ -4,11 +4,10 @@ import type { Lot } from '../lib/types';
 import { fdy, matches, plural, r1 } from '../lib/util';
 import { Figs, SortTh, Tabs, useViewState } from './ui';
 
-const yearOf = (l: Lot) => l.year ?? (Number(String(l.acquired || '').slice(0, 4)) || 0);
 const SORTS: Record<string, (a: Lot, b: Lot) => number> = {
   species: (a, b) => lotName(a).localeCompare(lotName(b)),
   onhand: (a, b) => a.onHand - b.onHand,
-  year: (a, b) => yearOf(a) - yearOf(b),
+  acquired: (a, b) => (a.acquired || '').localeCompare(b.acquired || ''),
   germ: (a, b) => (a.germ ?? -1) - (b.germ ?? -1),
   used: (a, b) => (a.used || 0) - (b.used || 0),
 };
@@ -26,7 +25,7 @@ export function SeedsView() {
   const q = sv.q.trim().toLowerCase();
   const rows = all
     .filter((l) => sv.status === 'all' || (sv.status === 'arch' ? l.archived : !l.archived && (sv.status === 'active' || lotState(l) === sv.status)))
-    .filter((l) => matches(q, [l.species, l.variety, l.source, l.code, l.storage, l.notes, parName(l.p1), parName(l.p2)]));
+    .filter((l) => matches(q, [l.species, l.variety, l.pelleted && 'pelleted', l.source, l.code, l.storage, l.notes, parName(l.p1), parName(l.p2)]));
   const by = SORTS[sv.sort] || SORTS.species;
   rows.sort((a, b) => by(a, b) * sv.dir || lotName(a).localeCompare(lotName(b)));
   const onSort = (k: string) => sortBy(k, ['species']);
@@ -67,7 +66,7 @@ export function SeedsView() {
                 <tr>
                   {th('species', 'Seed')}
                   {th('onhand', 'On hand')}
-                  {th('year', 'Harvest')}
+                  {th('acquired', 'Acquired')}
                   {th('germ', 'Germ test')}
                   <th>Stratification</th>
                   {th('used', 'Sown so far')}
@@ -96,13 +95,13 @@ function Row({ l }: { l: Lot }) {
     <tr data-id={st.canEdit ? l.id : undefined} onClick={(ev) => st.canEdit && !(ev.target as HTMLElement).closest('a,button') && open()}>
       <td data-l="Seed">
         {st.canEdit ? <button className="link" onClick={open}>{l.species}</button> : <b>{l.species}</b>}
-        <small>{[l.variety, l.source, l.code && `lot ${l.code}`].filter(Boolean).join(' · ')}</small>
+        <small>{[l.variety, l.pelleted && 'Pelleted', l.source, l.code && `lot ${l.code}`].filter(Boolean).join(' · ')}</small>
       </td>
       <td data-l="On hand" className="num">
         <span className={s === 'low' || s === 'empty' ? 'stale' : ''}>{fmtQty(l.onHand, l.unit)}</span>
         {flag && <small>{flag}</small>}
       </td>
-      <td data-l="Harvest" className="num">{l.year ?? (l.acquired ? l.acquired.slice(0, 4) : '—')}</td>
+      <td data-l="Acquired" className="num">{l.acquired ? fdy(l.acquired) : '—'}{l.year != null && <small>Harvested {l.year}</small>}</td>
       <td data-l="Germ test" className="num">
         {l.germ != null ? <>{r1(l.germ)}%{l.germOn && <small>{fdy(l.germOn)}</small>}</> : '—'}
       </td>

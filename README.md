@@ -15,8 +15,11 @@ Three sections:
   lot it sowed from, and for lots counted in seeds, stock on hand goes down by itself. The sowing
   history is a ledger (`seed_use`) keyed by group, so re-saving a group never double-counts, and it
   outlives deleted groups and experiments. Editing "on hand" is a recount.
-- **Plants** (`#plants`): every tracked plant, in an experiment or not (bought plants, cuttings,
-  keepers), with species, location and where it came from.
+- **Inventory** (`#inventory`): plants kept by count, one line per species and variety, each with a dated
+  history (from a grow, bought, sold, died, gave away, recount). A plant group's survivors move in with
+  **Move to inventory**; one move per group, so moving again edits it instead of counting twice.
+- **Plants** (`#plants`): plants tracked one by one: mother plants (kept for cuttings) and special plants,
+  in a grow or not, with species, location and where they came from.
 
 Spring Boot 4 (Java 25) + Postgres 17 + Flyway. The UI is a Vite + React +
 TypeScript app in `web/`, built into the API's static files and served by it.
@@ -105,11 +108,12 @@ All writes are idempotent upserts keyed by client-generated UUIDs and need an `X
 |---|---|---|
 | GET | `/api/experiments` | list, with `lastActivityAt` and a `summary` rollup (view `experiment_summary`) |
 | PUT / DELETE | `/api/experiments/{id}` | `flasked`, `flaskedOn`; `parentId` makes it a replate of a flasked experiment. Delete cascades to everything below (its replates stay, parentless); `?keepPlants=true` moves its plants to the inventory first |
+| POST | `/api/experiments/{id}/archive`, `/unarchive` | an archived grow keeps all its data, read-only: changes to it, its groups, plants and log entries get 409 |
 | GET | `/api/experiments/{id}/groups` | |
 | PUT / DELETE | `/api/groups/{id}` | `propagation`: `seed` (default) or `cutting`, with a `mother` plant (tracked or by name); `seedLotId` links the lot a seed group sowed from and records the sowing; `?keepPlants=true` on delete keeps its plants, groupless |
 | GET | `/api/experiments/{id}/plants` | |
 | GET | `/api/plants` | every plant, with experiment, group and seed-lot context |
-| PUT / DELETE | `/api/plants/{id}` | `mother` marks a mother plant; responses list the `cuttings` taken from it; `experimentId` optional; a plant with log entries can't leave its experiment |
+| PUT / DELETE | `/api/plants/{id}` | `role`: `mother` or `special` (default); responses list the `cuttings` taken from it; `experimentId` optional; a plant with log entries can't leave its experiment |
 | GET | `/api/seed-lots` | with `onHand`, `seedsUsed` and the sowing history (`uses`) |
 | PUT / DELETE | `/api/seed-lots/{id}` | PUT takes `onHand` as counted now; delete drops its history |
 | GET | `/api/experiments/{id}/observations` | log entries with counts and photo ids |
@@ -117,6 +121,11 @@ All writes are idempotent upserts keyed by client-generated UUIDs and need an `X
 | POST | `/api/photos` | raw image body; JPEG, PNG, WebP or GIF, sniffed from the bytes |
 | GET | `/api/photos/{id}` | |
 | GET | `/api/events` | server-sent change events |
+| GET | `/api/stock` | inventory lines with `count` and their `moves` |
+| PUT / DELETE | `/api/stock/{id}` | a line: species, variety, location, notes |
+| PUT / DELETE | `/api/stock-moves/{id}` | a change to a line: `kind` bought, sold, died, gave-away, recount (`amount` is the new total) or other |
+| PUT / DELETE | `/api/groups/{id}/stock` | moves a group's plants into the line for a species and variety (made if missing) |
+| GET | `/api/suggestions` | quick picks for free-text fields (species, varieties, media, locations, …) from everything entered so far |
 | GET | `/api/session` | `canEdit`, and `canSignIn` when the lab is public to read and has a password |
 | GET | `/api/sign-in` | always asks for the password, so the browser prompts and then sends it for all of `/api/` |
 | GET | `/actuator/health` | no auth |

@@ -39,7 +39,7 @@ public class PlantService {
 			rs.getString("location"), rs.getString("source"), Rows.date(rs, "acquired_on"),
 			Rows.uuid(rs, "seed_lot_id"), rs.getString("experiment_name"), rs.getString("group_name"),
 			rs.getString("group_species"), rs.getString("group_variety"), rs.getString("seed_lot_label"),
-			rs.getBoolean("is_mother"), List.of(), Rows.timestamp(rs, "created_at"), Rows.timestamp(rs, "updated_at"));
+			rs.getString("role"), List.of(), Rows.timestamp(rs, "created_at"), Rows.timestamp(rs, "updated_at"));
 
 	private record Cutting(UUID motherId, CuttingUse use) {
 	}
@@ -114,6 +114,8 @@ public class PlantService {
 
 	@Transactional
 	public Plant upsert(UUID id, PlantInput in, String source) {
+		experiments.requireEditable(in.experimentId());
+		experiments.requireEditableRow("plant", id);
 		if (in.experimentId() != null) {
 			experiments.requireExists(in.experimentId());
 		}
@@ -144,14 +146,14 @@ public class PlantService {
 		}
 		jdbc.sql("""
 				INSERT INTO plant (id, experiment_id, group_id, tag, status, since, notes, species, variety, location,
-				  source, acquired_on, seed_lot_id, is_mother)
+				  source, acquired_on, seed_lot_id, role)
 				VALUES (:id, :experimentId, :groupId, :tag, :status, :since, :notes, :species, :variety, :location,
-				  :source, :acquiredOn, :seedLot, :mother)
+				  :source, :acquiredOn, :seedLot, :role)
 				ON CONFLICT (id) DO UPDATE SET
 				  experiment_id = EXCLUDED.experiment_id, group_id = EXCLUDED.group_id, tag = EXCLUDED.tag,
 				  status = EXCLUDED.status, since = EXCLUDED.since, notes = EXCLUDED.notes, species = EXCLUDED.species,
 				  variety = EXCLUDED.variety, location = EXCLUDED.location, source = EXCLUDED.source,
-				  acquired_on = EXCLUDED.acquired_on, seed_lot_id = EXCLUDED.seed_lot_id, is_mother = EXCLUDED.is_mother,
+				  acquired_on = EXCLUDED.acquired_on, seed_lot_id = EXCLUDED.seed_lot_id, role = EXCLUDED.role,
 				  updated_at = now()
 				""")
 			.param("id", id)
@@ -167,7 +169,7 @@ public class PlantService {
 			.param("source", Rows.text(in.source()), Types.VARCHAR)
 			.param("acquiredOn", in.acquiredOn(), Types.DATE)
 			.param("seedLot", in.seedLotId(), Types.OTHER)
-			.param("mother", in.mother())
+			.param("role", in.role())
 			.update();
 		events.publishEvent(ChangeEvent.upsert("plant", id, in.experimentId(), source));
 		if (oldExperiment != null && !oldExperiment.equals(in.experimentId())) {
@@ -178,6 +180,7 @@ public class PlantService {
 
 	@Transactional
 	public void delete(UUID id, String source) {
+		experiments.requireEditableRow("plant", id);
 		// experiment_id may be null (inventory-only plant), so read rows rather than an Optional value.
 		List<UUID> deleted = jdbc.sql("DELETE FROM plant WHERE id = :id RETURNING experiment_id")
 			.param("id", id)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { picks, S } from '../lib/store';
-import { expName, fmtQty, lotName } from '../lib/selectors';
+import { expName, fmtQty, GONE, isMother, lotName } from '../lib/selectors';
 import type { Par } from '../lib/types';
 
 /** A native modal <dialog>: open while mounted. Esc, the backdrop and Cancel all call onClose. */
@@ -131,6 +131,17 @@ export function PlantPicks() {
       {[...picks.keys()].map((l) => (
         <option key={l} value={l} />
       ))}
+    </datalist>
+  );
+}
+
+/** Living tracked plants for a mother field, mothers first: datalist id "motherPicks". */
+export function MotherPicks() {
+  const opts = [...picks.entries()].filter(([, p]) => !GONE.has(p.status))
+    .sort(([a, pa], [b, pb]) => Number(isMother(pb)) - Number(isMother(pa)) || a.localeCompare(b, undefined, { numeric: true }));
+  return (
+    <datalist id="motherPicks">
+      {opts.map(([label, p]) => <option key={label} value={label}>{isMother(p) ? 'Mother plant' : ''}</option>)}
     </datalist>
   );
 }

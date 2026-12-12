@@ -207,3 +207,6 @@ dialog footer .danger{margin-right:auto}
 .toast button{background:transparent;color:var(--leaf);border:0}
 @media(prefers-reduced-motion:no-preference){.grp,.tl li{transition:background .2s}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(8em + 12px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.tl li{grid-template-columns:minmax(0,1fr)}.when{display:flex;gap:10px;align-items:baseline}}
+
+/* archived grow banner */
+.archived{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:18px;padding:10px 14px;border-radius:10px;background:#ffffff14;border:1px dashed #ffffff55;font-size:15px}

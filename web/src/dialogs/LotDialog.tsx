@@ -6,6 +6,7 @@ import { parLabel, pickLabel } from '../lib/selectors';
 import type { Lot } from '../lib/types';
 import { fdy, iv, num, r1, stamp, today, uid } from '../lib/util';
 import { Modal, PlantPicks } from '../components/ui';
+import { Suggest } from '../components/Suggest';
 import { METHOD_OPTIONS } from './GroupDialog';
 
 export function LotDialog({ d }: { d: Extract<Dialog, { type: 'lot' }> }) {
@@ -33,7 +34,7 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
     low: iv(l.low), storage: l.storage || '', srcType: l.srcType || '', source: l.source || '', code: l.code || '',
     year: iv(l.year), acquired: l.acquired || (edit ? '' : today()), germ: iv(l.germ), germOn: l.germOn || '',
     method: l.strat?.method || 'none', sDays: iv(l.strat?.days), sTemp: iv(l.strat ? fromC(l.strat.temp) : null),
-    p1: parLabel(l.p1 ?? null), p2: parLabel(l.p2 ?? null), notes: l.notes || '', archived: !!l.archived,
+    p1: parLabel(l.p1 ?? null), p2: parLabel(l.p2 ?? null), notes: l.notes || '', pelleted: !!l.pelleted, archived: !!l.archived,
   });
   const set = (p: Partial<typeof f>) => setF((o) => ({ ...o, ...p }));
   useEffect(() => {
@@ -43,11 +44,11 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
   const submit = (ev: FormEvent) => {
     ev.preventDefault();
     const doc: Lot = {
-      ...(edit as Lot), id: edit?.id || uid(), species: f.species.trim(), variety: f.variety.trim(), srcType: f.srcType,
+      ...(edit ?? {}), id: edit?.id || uid(), species: f.species.trim(), variety: f.variety.trim(), srcType: f.srcType,
       source: f.source.trim(), code: f.code.trim(), acquired: f.acquired || null, year: num(f.year), onHand: num(f.qty) ?? 0,
       unit: f.unit, low: num(f.low), germ: num(f.germ), germOn: f.germOn || null,
       strat: { method: f.method, days: num(f.sDays), temp: toC(num(f.sTemp)) }, storage: f.storage.trim(),
-      p1: parIn(f.p1, edit?.p1 ?? null), p2: parIn(f.p2, edit?.p2 ?? null), archived: f.archived, notes: f.notes.trim(),
+      p1: parIn(f.p1, edit?.p1 ?? null), p2: parIn(f.p2, edit?.p2 ?? null), pelleted: f.pelleted, archived: f.archived, notes: f.notes.trim(),
       used: edit?.used || 0, times: edit?.times || 0, uses: edit?.uses || [], createdAt: edit?.createdAt || stamp(), updatedAt: stamp(),
     };
     put('lot', doc).catch((err) => toast(errText(err)));
@@ -60,9 +61,10 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
       <form onSubmit={submit}>
         <h2>{edit ? 'Edit seed lot' : 'New seed lot'}</h2>
         <div className="two">
-          <label>Species<input required maxLength={200} placeholder="e.g. Asclepias tuberosa" value={f.species} onChange={(ev) => set({ species: ev.target.value })} /></label>
-          <label>Variety<input maxLength={200} placeholder="e.g. Hello Yellow" value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
+          <label>Species<input list="sug-species" autoComplete="off" required maxLength={200} value={f.species} onChange={(ev) => set({ species: ev.target.value })} /></label>
+          <label>Variety<input list="sug-variety" autoComplete="off" maxLength={200} value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
         </div>
+        <label className="chk"><input type="checkbox" checked={f.pelleted} onChange={(ev) => set({ pelleted: ev.target.checked })} /> Pelleted seed</label>
         <div className="two">
           <label>On hand<input type="number" min={0} step="any" required inputMode="decimal" value={f.qty} onChange={(ev) => set({ qty: ev.target.value })} /></label>
           <label>Counted in
@@ -78,8 +80,8 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
             : 'Only lots counted in seeds go down by themselves when sown; update this one by hand.'}
         </p>
         <div className="two">
-          <label>Warn at or below<input type="number" min={0} step="any" inputMode="decimal" placeholder="Optional" value={f.low} onChange={(ev) => set({ low: ev.target.value })} /></label>
-          <label>Storage<input maxLength={200} placeholder="e.g. Fridge, jar 3" value={f.storage} onChange={(ev) => set({ storage: ev.target.value })} /></label>
+          <label>Warn at or below<input type="number" min={0} step="any" inputMode="decimal" value={f.low} onChange={(ev) => set({ low: ev.target.value })} /></label>
+          <label>Storage<input list="sug-storage" autoComplete="off" maxLength={200} value={f.storage} onChange={(ev) => set({ storage: ev.target.value })} /></label>
         </div>
         <div className="two">
           <label>Source
@@ -88,7 +90,7 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
               <option value="trade">Trade or gift</option><option value="wild">Wild-collected</option><option value="other">Other</option>
             </select>
           </label>
-          <label>Supplier or where from<input maxLength={200} placeholder="e.g. Prairie Moon" value={f.source} onChange={(ev) => set({ source: ev.target.value })} /></label>
+          <label>Supplier or where from<input list="sug-suppliers" autoComplete="off" maxLength={200} value={f.source} onChange={(ev) => set({ source: ev.target.value })} /></label>
         </div>
         <div className="two">
           <label>Lot code<input maxLength={60} value={f.code} onChange={(ev) => set({ code: ev.target.value })} /></label>
@@ -119,11 +121,12 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
         <fieldset>
           <legend>Parents, if this lot is from a cross</legend>
           <div className="two">
-            <label>Parent 1 (seed)<input list="plantPicks" autoComplete="off" placeholder="Tracked plant or any name" value={f.p1} onChange={(ev) => set({ p1: ev.target.value })} /></label>
-            <label>Parent 2 (pollen)<input list="plantPicks" autoComplete="off" placeholder="Tracked plant or any name" value={f.p2} onChange={(ev) => set({ p2: ev.target.value })} /></label>
+            <label>Parent 1 (seed)<input list="plantPicks" autoComplete="off" value={f.p1} onChange={(ev) => set({ p1: ev.target.value })} /></label>
+            <label>Parent 2 (pollen)<input list="plantPicks" autoComplete="off" value={f.p2} onChange={(ev) => set({ p2: ev.target.value })} /></label>
           </div>
         </fieldset>
         <PlantPicks />
+        <Suggest species={f.species} />
         <label>Notes<textarea rows={2} value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} /></label>
         <label className="chk"><input type="checkbox" checked={f.archived} onChange={(ev) => set({ archived: ev.target.checked })} /> Archived: used up or discarded, history kept</label>
         {uses.length > 0 && (
