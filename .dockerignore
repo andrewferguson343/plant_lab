@@ -1,0 +1,7 @@
+.git
+.idea
+.env
+**/node_modules
+**/target
+web/dist
+api/src/main/resources/static

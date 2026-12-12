@@ -25,3 +25,6 @@ dist-ssr
 
 # Secrets
 .env
+
+# Built UI (npm run build in web/ writes it here)
+api/src/main/resources/static/

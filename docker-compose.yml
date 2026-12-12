@@ -1,7 +1,9 @@
 # Production: `docker compose up -d --build` on the home server.
 services:
   api:
-    build: ./api
+    build:
+      context: .
+      dockerfile: api/Dockerfile
     image: plant-lab:latest
     restart: unless-stopped
     ports:

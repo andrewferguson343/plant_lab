@@ -1,21 +1,22 @@
 # Plant lab
 
-Tracks seed and plant experiments: treatment groups (medium, stratification, seeds sown, hybrid
+Tracks seed and plant experiments: plant groups (medium, stratification, seeds sown, hybrid
 parents), a lab log of counts, conditions, notes and photos, and germination curves per group.
 
 Three sections:
 
 - **Experiments** (`#`): every experiment in one table with its germination rollup; click through
-  to the detail page (`#e-<id>`).
-- **Seeds** (`#seeds`): seed lots (packets, jars, your own harvests). A treatment group can name the
+  to the detail page (`#e-<id>`). An experiment can be marked flasked, and a flasked one can be replated:
+  the replate is a new experiment linked to it as its parent, and can be flasked and replated in turn.
+- **Seeds** (`#seeds`): seed lots (packets, jars, your own harvests). A plant group can name the
   lot it sowed from, and for lots counted in seeds, stock on hand goes down by itself. The sowing
   history is a ledger (`seed_use`) keyed by group, so re-saving a group never double-counts, and it
   outlives deleted groups and experiments. Editing "on hand" is a recount.
 - **Plants** (`#plants`): every tracked plant, in an experiment or not (bought plants, cuttings,
   keepers), with species, location and where it came from.
 
-Spring Boot 4 (Java 25) + Postgres 17 + Flyway. The UI is one static page,
-`api/src/main/resources/static/index.html`, served by the API.
+Spring Boot 4 (Java 25) + Postgres 17 + Flyway. The UI is a Vite + React +
+TypeScript app in `web/`, built into the API's static files and served by it.
 
 ```
 api/
@@ -25,14 +26,18 @@ api/
     config/      settings + basic auth / CSRF guard
   src/main/resources/
     db/migration/   Flyway migrations (the schema lives here and only here)
-    static/         the UI
+    static/         the built UI (generated, git-ignored)
   compose.yaml      dev database
+web/                Vite + React + TypeScript UI
+  src/lib/          API mapping, store (optimistic writes, live sync), selectors
+  src/components/   pages
+  src/dialogs/      forms
 docker-compose.yml  production stack
 ```
 
 ## Run it locally
 
-Needs Docker running.
+Needs Docker running, Java 25 and Node.js.
 
 ```bash
 cd api
@@ -40,8 +45,18 @@ cd api
 ```
 
 Spring Boot starts the Postgres in `api/compose.yaml` and points the datasource at it. Flyway migrates
-on startup. Open http://localhost:8080. DevTools restarts the app when classes change: rebuild in your
-IDE (IntelliJ: Build → Build Project, or turn on auto-build).
+on startup.
+
+The UI is a Vite + React + TypeScript app in `web/`. In a second terminal:
+
+```bash
+cd web
+npm install
+npm run dev                   # http://localhost:5173, forwards /api to the API on :8080
+```
+
+`npm run build` type-checks and writes the built UI into `api/src/main/resources/static/` (git-ignored),
+so the API serves it on http://localhost:8080 too. The Docker image builds the UI itself.
 
 ## Changing the schema
 
@@ -50,7 +65,7 @@ IDE (IntelliJ: Build → Build Project, or turn on auto-build).
    ALTER TABLE observation ADD COLUMN ph numeric(3, 1) CHECK (ph BETWEEN 0 AND 14);
    ```
 2. Add the field to the record(s), the service SQL (`INSERT`, `ON CONFLICT ... SET`, row mapper), and the
-   page's `fromApi` / `toApi` mapping plus its form.
+   UI's `fromApi` / `toApi` mapping (`web/src/lib/api.ts`), its type (`web/src/lib/types.ts`) and its form.
 3. Restart. Flyway applies it in dev, and in production on the next deploy.
 
 Rules: never edit a migration that has run anywhere (Flyway checksums it and refuses to start);
@@ -85,7 +100,7 @@ All writes are idempotent upserts keyed by client-generated UUIDs and need an `X
 | Method | Path | |
 |---|---|---|
 | GET | `/api/experiments` | list, with `lastActivityAt` and a `summary` rollup (view `experiment_summary`) |
-| PUT / DELETE | `/api/experiments/{id}` | delete cascades to everything below; `?keepPlants=true` moves its plants to the inventory first |
+| PUT / DELETE | `/api/experiments/{id}` | `flasked`, `flaskedOn`; `parentId` makes it a replate of a flasked experiment. Delete cascades to everything below (its replates stay, parentless); `?keepPlants=true` moves its plants to the inventory first |
 | GET | `/api/experiments/{id}/groups` | |
 | PUT / DELETE | `/api/groups/{id}` | `seedLotId` links the lot it sowed from and records the sowing; `?keepPlants=true` on delete keeps its plants, groupless |
 | GET | `/api/experiments/{id}/plants` | |

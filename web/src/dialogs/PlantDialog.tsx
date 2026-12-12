@@ -1,0 +1,137 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { deletePlant } from '../lib/actions';
+import { api, errText, fromApi } from '../lib/api';
+import { closeDialog, curId, loadLots, put, S, st, toast, type Dialog } from '../lib/store';
+import { grpsOf, lotName, SORDER } from '../lib/selectors';
+import type { Grp, Plant } from '../lib/types';
+import { stamp, today, uid } from '../lib/util';
+import { LotOptions, Modal } from '../components/ui';
+
+/** Groups of any experiment: from the store for the open one, fetched for others. */
+const grpCache = new Map<string, Grp[]>();
+async function grpsFor(eid: string): Promise<Grp[]> {
+  const cur = curId();
+  if (eid === cur && st.expLoaded === cur) return grpsOf(cur);
+  if (!grpCache.has(eid)) {
+    try {
+      grpCache.set(eid, (await api<unknown[]>('GET', `/api/experiments/${eid}/groups`)).map(fromApi.grp));
+    } catch {
+      return [];
+    }
+  }
+  return grpCache.get(eid)!;
+}
+
+/** kind 'plant': a plant on the open experiment's page; 'inv': one in the plant inventory. */
+export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
+  const edit = d.id ? (S[d.kind].get(d.id) as Plant | undefined) ?? null : null;
+  const p: Partial<Plant> = edit || {};
+  const [f, setF] = useState({
+    tag: p.tag || '', status: p.status || 'seedling',
+    exp: (edit ? p.exp : d.kind === 'plant' ? curId() : null) || '',
+    grp: p.grp || '',
+    species: p.species || '', variety: p.variety || '', since: p.since || today(), loc: p.loc || '',
+    source: p.source || '', acq: p.acq || '', lot: p.lot || '', notes: p.notes || '',
+  });
+  const set = (x: Partial<typeof f>) => setF((o) => ({ ...o, ...x }));
+  const close = () => closeDialog(d);
+  const [groups, setGroups] = useState<Grp[]>([]);
+  // a new plant preselects an experiment's only group, once
+  const [autoGroup, setAutoGroup] = useState(!edit);
+
+  useEffect(() => {
+    grpCache.clear();
+    loadLots();
+  }, []);
+  useEffect(() => {
+    let live = true;
+    if (!f.exp) {
+      setGroups([]);
+      return;
+    }
+    grpsFor(f.exp).then((gs) => {
+      if (!live) return;
+      setGroups(gs);
+      setF((o) => {
+        if (autoGroup && gs.length === 1) return { ...o, grp: gs[0].id };
+        return gs.some((g) => g.id === o.grp) ? o : { ...o, grp: '' };
+      });
+      setAutoGroup(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, [f.exp]);
+
+  const exps = [...S.exp.values()].sort((a, b) => (SORDER[a.status] ?? 3) - (SORDER[b.status] ?? 3) || a.name.localeCompare(b.name));
+
+  const submit = (ev: FormEvent) => {
+    ev.preventDefault();
+    const eid = f.exp || null, lot = f.lot || null;
+    const doc: Plant = {
+      ...(edit || { grpName: '', grpSpecies: '', grpVariety: '' }),
+      id: edit?.id || uid(), exp: eid, tag: f.tag.trim(), grp: eid ? f.grp || null : null, status: f.status, since: f.since || null,
+      notes: f.notes.trim(), species: f.species.trim(), variety: f.variety.trim(), loc: f.loc.trim(), source: f.source.trim(),
+      acq: f.acq || null, lot, expName: eid ? S.exp.get(eid)?.name || '' : '',
+      lotLabel: lot && S.lot.has(lot) ? lotName(S.lot.get(lot)!) : edit?.lotLabel || '',
+      createdAt: edit?.createdAt || stamp(), updatedAt: stamp(),
+    } as Plant;
+    put(d.kind, doc).catch((err) => toast(errText(err)));
+    close();
+  };
+
+  return (
+    <Modal onClose={close}>
+      <form onSubmit={submit}>
+        <h2>{edit ? 'Edit plant' : 'Add plant'}</h2>
+        <div className="two">
+          <label>Tag or name<input required maxLength={60} placeholder="e.g. T2-04" value={f.tag} onChange={(ev) => set({ tag: ev.target.value })} /></label>
+          <label>Status
+            <select value={f.status} onChange={(ev) => set({ status: ev.target.value })}>
+              <option value="seedling">Seedling</option><option value="growing">Growing</option><option value="transplanted">Transplanted</option>
+              <option value="flowering">Flowering</option><option value="fruiting">Fruiting</option><option value="dormant">Dormant</option>
+              <option value="died">Died</option><option value="gave-away">Gave away</option>
+            </select>
+          </label>
+        </div>
+        <div className="two">
+          <label>Experiment
+            <select value={f.exp} onChange={(ev) => set({ exp: ev.target.value, grp: '' })}>
+              <option value="">Not in an experiment</option>
+              {exps.map((e) => <option key={e.id} value={e.id}>{e.name}{e.status === 'done' ? ' (finished)' : ''}</option>)}
+            </select>
+          </label>
+          <label>Group
+            <select value={f.grp} disabled={!f.exp} onChange={(ev) => set({ grp: ev.target.value })}>
+              <option value="">No group</option>
+              {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="two">
+          <label>Species<input maxLength={200} placeholder="Blank uses the group's species" value={f.species} onChange={(ev) => set({ species: ev.target.value })} /></label>
+          <label>Variety<input maxLength={200} value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
+        </div>
+        <div className="two">
+          <label>Status since<input type="date" value={f.since} onChange={(ev) => set({ since: ev.target.value })} /></label>
+          <label>Location<input maxLength={300} placeholder="e.g. South bed, pot 12" value={f.loc} onChange={(ev) => set({ loc: ev.target.value })} /></label>
+        </div>
+        <div className="two">
+          <label>Came from<input maxLength={200} placeholder="e.g. Nursery, cutting from AT-07" value={f.source} onChange={(ev) => set({ source: ev.target.value })} /></label>
+          <label>Acquired<input type="date" value={f.acq} onChange={(ev) => set({ acq: ev.target.value })} /></label>
+        </div>
+        <label>Seed lot
+          <select value={f.lot} onChange={(ev) => set({ lot: ev.target.value })}>
+            <LotOptions current={f.lot || null} label={p.lotLabel} />
+          </select>
+        </label>
+        <label>Notes<textarea rows={2} value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} /></label>
+        <footer>
+          {edit && <button type="button" className="ghost danger" onClick={() => { close(); deletePlant(edit, d.kind); }}>Delete plant</button>}
+          <button type="button" onClick={close}>Cancel</button>
+          <button className="pri" type="submit">Save</button>
+        </footer>
+      </form>
+    </Modal>
+  );
+}
