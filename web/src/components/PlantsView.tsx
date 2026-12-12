@@ -1,5 +1,5 @@
 import { openDialog, S, st } from '../lib/store';
-import { GONE, PLANT_STATUS, plantExp, plantSp } from '../lib/selectors';
+import { GONE, isMother, PLANT_STATUS, plantExp, plantSp } from '../lib/selectors';
 import type { Plant } from '../lib/types';
 import { fdy, matches } from '../lib/util';
 import { Figs, SortTh, Tabs, useViewState } from './ui';
@@ -19,11 +19,12 @@ export function PlantsView() {
   const all = [...S.inv.values()], live = all.filter((p) => !GONE.has(p.status));
   const n: Record<string, number> = {
     living: live.length, inexp: live.filter((p) => p.exp).length, own: live.filter((p) => !p.exp).length,
-    gone: all.length - live.length, all: all.length,
+    gone: all.length - live.length, all: all.length, mothers: live.filter(isMother).length,
   };
   const q = pv.q.trim().toLowerCase();
   const rows = all
-    .filter((p) => pv.status === 'all' || (pv.status === 'gone' ? GONE.has(p.status) : !GONE.has(p.status) && (pv.status === 'living' || (pv.status === 'inexp') === !!p.exp)))
+    .filter((p) => pv.status === 'all' || (pv.status === 'gone' ? GONE.has(p.status) : !GONE.has(p.status) && (
+      pv.status === 'living' || (pv.status === 'mothers' ? isMother(p) : (pv.status === 'inexp') === !!p.exp))))
     .filter((p) => matches(q, [p.tag, p.species, p.grpSpecies, p.variety, p.grpVariety, p.loc, p.source, p.notes, plantExp(p), p.grpName, p.lotLabel]));
   const by = SORTS[pv.sort] || SORTS.tag;
   rows.sort((a, b) => by(a, b) * pv.dir || SORTS.tag(a, b));
@@ -55,7 +56,7 @@ export function PlantsView() {
         <div className="wrap">
           <div className="lbar">
             <Tabs label="Filter plants"
-              defs={[['living', 'Living'], ['inexp', 'In grows'], ['own', 'On their own'], ['gone', 'Died or given away'], ['all', 'All']]}
+              defs={[['living', 'Living'], ['mothers', 'Mothers'], ['inexp', 'In grows'], ['own', 'On their own'], ['gone', 'Died or given away'], ['all', 'All']]}
               counts={n} value={pv.status} onChange={(status) => set({ status })} />
             <input type="search" placeholder="Search tag, species, location, grow" aria-label="Search plants" value={pv.q}
               onChange={(e) => set({ q: e.target.value })} />
@@ -92,7 +93,7 @@ function Row({ p }: { p: Plant }) {
   const open = () => openDialog({ type: 'plant', id: p.id, kind: 'inv' });
   return (
     <tr data-id={st.canEdit ? p.id : undefined} onClick={(ev) => st.canEdit && !(ev.target as HTMLElement).closest('a,button') && open()}>
-      <td data-l="Plant">{st.canEdit ? <button className="link" onClick={open}>{p.tag}</button> : <b>{p.tag}</b>}<small>{plantSp(p)}</small></td>
+      <td data-l="Plant">{st.canEdit ? <button className="link" onClick={open}>{p.tag}</button> : <b>{p.tag}</b>}<small>{[plantSp(p), isMother(p) && (p.cuttings.length ? `Mother · ${p.cuttings.length} cutting group${p.cuttings.length === 1 ? '' : 's'}` : 'Mother')].filter(Boolean).join(' · ')}</small></td>
       <td data-l="Status"><span className={`status${GONE.has(p.status) ? ' gone' : ''}`}>{PLANT_STATUS[p.status] || p.status}</span></td>
       <td data-l="Grow">
         {p.exp ? <><a href={`#e-${p.exp}`}>{plantExp(p)}</a>{p.grpName && <small>{p.grpName}</small>}</> : <span className="mut">—</span>}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { api, errText, type ApiError } from '../lib/api';
 import { closeDialog, convertShown, curId, fromC, put, S, setUnit, toC, unit, type Dialog } from '../lib/store';
-import { col, grpsOf, logsOf, plantsOf } from '../lib/selectors';
+import { col, grpsOf, isCut, logsOf, plantsOf } from '../lib/selectors';
 import type { Count, Env, Log } from '../lib/types';
 import { iv, num, stamp, today, uid } from '../lib/util';
 import { Modal, Stepper } from '../components/ui';
@@ -166,8 +166,8 @@ export function LogDialog({ d }: { d: Extract<Dialog, { type: 'log' }> }) {
                     const setC = (p: Partial<typeof c>) => setCounts((o) => ({ ...o, [g.id]: { ...c, ...p } }));
                     return (
                       <div key={g.id} className="crow" style={{ '--c': col(g) } as CSSProperties}>
-                        <span className="cname"><i className="dot" />{g.name}{g.sown ? <small>{g.sown} sown</small> : null}</span>
-                        <Stepper label="Sprouted" value={c.g} placeholder={iv(L.g)} onChange={(x) => setC({ g: x })} />
+                        <span className="cname"><i className="dot" />{g.name}{g.sown ? <small>{g.sown} {isCut(g) ? 'taken' : 'sown'}</small> : null}</span>
+                        <Stepper label={isCut(g) ? 'Rooted' : 'Sprouted'} value={c.g} placeholder={iv(L.g)} onChange={(x) => setC({ g: x })} />
                         <Stepper label="Alive" value={c.a} placeholder={iv(L.a)} onChange={(x) => setC({ a: x })} />
                       </div>
                     );

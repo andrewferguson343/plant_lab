@@ -50,8 +50,8 @@ export function ExperimentsList() {
           </div>
           <Figs items={[
             [n.active, 'running now'],
-            [sown || '—', 'seeds in running trays'],
-            [cs ? Math.round((cg / cs) * 100) + '%' : '—', 'germinated across running'],
+            [sown || '—', 'seeds and cuttings in running grows'],
+            [cs ? Math.round((cg / cs) * 100) + '%' : '—', 'sprouted or rooted across running'],
             [next ? fd(next.sum.nextStratEnd) : '—', next ? `next out of strat: ${next.name}` : 'nothing in stratification'],
           ]} />
         </div>
@@ -71,8 +71,8 @@ export function ExperimentsList() {
                   {th('name', 'Grow')}
                   {th('status', 'Status')}
                   {th('day', 'Day')}
-                  {th('sown', 'Sown')}
-                  {th('germ', 'Germination')}
+                  {th('sown', 'Started')}
+                  {th('germ', 'Sprouted / rooted')}
                   <th>Leading group</th>
                   {th('strat', 'Out of strat')}
                   {th('logged', 'Last logged')}
@@ -107,8 +107,8 @@ function Row({ e }: { e: Exp }) {
       <td data-l="Grow"><a href={`#e-${e.id}`}>{e.name}</a><small>{sub}</small></td>
       <td data-l="Status"><span className={`status ${e.status === 'active' ? 'active' : ''}`}>{STATUS[e.status] || e.status}</span></td>
       <td data-l="Day" className="num">{d.text}</td>
-      <td data-l="Sown" className="num">{s.seedsSown ?? '—'}</td>
-      <td data-l="Germination" className="num">
+      <td data-l="Started" className="num">{s.seedsSown ?? '—'}</td>
+      <td data-l="Sprouted / rooted" className="num">
         {pct != null ? (
           <><span className="gb"><i style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} /></span>{Math.round(pct)}%</>
         ) : '—'}

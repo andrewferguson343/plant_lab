@@ -13,13 +13,17 @@ export function Header({ view, cur }: { view: View; cur: string | null }) {
   const nav: [string, View, string][] = [['#', 'exps', 'Grows'], ['#seeds', 'seeds', 'Seeds'], ['#plants', 'plants', 'Plants']];
   return (
     <header className="top">
-      <a className="brand" href="#" aria-label="Plant lab: all grows">
+      <a className="brand" href="#" aria-label="Seed & Flask: all grows">
+        {/* a flask of agar with a seedling growing in it */}
         <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M16 29V15" stroke="#c4ef4f" strokeWidth="2.6" strokeLinecap="round" fill="none" />
-          <path d="M16 16C16 9 11 5 4 5c0 7 5 11 12 11Z" fill="#c4ef4f" />
-          <path d="M16 19c0-6 4-10 12-10 0 6-5 10-12 10Z" fill="#8fc23a" />
+          <path d="M12.5 3.5h7M13.5 3.5v8.5L6.6 24.4a2.8 2.8 0 0 0 2.5 4.1h13.8a2.8 2.8 0 0 0 2.5-4.1L18.5 12V3.5"
+            fill="none" stroke="#f2f7ef" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M8.7 22.6h14.6l1.5 2.8a1.5 1.5 0 0 1-1.3 2.2H8.5a1.5 1.5 0 0 1-1.3-2.2Z" fill="#8fc23a" />
+          <path d="M16 22.6v-6.2" stroke="#c4ef4f" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M16 17.9c0-2.7-1.9-4.5-4.6-4.5 0 2.7 1.9 4.5 4.6 4.5Z" fill="#c4ef4f" />
+          <path d="M16 19.5c0-2.9 2-4.8 4.9-4.8 0 2.9-2 4.8-4.9 4.8Z" fill="#c4ef4f" />
         </svg>
-        Plant lab
+        Seed &amp; Flask
       </a>
       <nav className="nav" aria-label="Sections">
         {nav.map(([href, v, label]) => (

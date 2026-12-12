@@ -21,7 +21,7 @@ export function Empty() {
         </svg>
         <h1>{st.canEdit ? 'Start your first grow' : 'Nothing growing yet'}</h1>
         <p className="mut">
-          Set up your plant groups, count what comes up, and Plant lab charts germination for each group. Track a single grow or
+          Set up your plant groups, count what comes up, and Seed &amp; Flask charts germination for each group. Track a single grow or
           test several setups side by side. Everything syncs live across your devices.
         </p>
         <ol className="steps">

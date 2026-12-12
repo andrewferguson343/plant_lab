@@ -2,9 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { deletePlant } from '../lib/actions';
 import { api, errText, fromApi } from '../lib/api';
 import { closeDialog, curId, loadLots, put, S, st, toast, type Dialog } from '../lib/store';
-import { grpsOf, lotName, SORDER } from '../lib/selectors';
+import { grpsOf, isCut, lotName, parName, SORDER } from '../lib/selectors';
 import type { Grp, Plant } from '../lib/types';
-import { stamp, today, uid } from '../lib/util';
+import { fdy, plural, stamp, today, uid } from '../lib/util';
 import { LotOptions, Modal } from '../components/ui';
 
 /** Groups of any experiment: from the store for the open one, fetched for others. */
@@ -31,8 +31,9 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
     exp: (edit ? p.exp : d.kind === 'plant' ? curId() : null) || '',
     grp: p.grp || '',
     species: p.species || '', variety: p.variety || '', since: p.since || today(), loc: p.loc || '',
-    source: p.source || '', acq: p.acq || '', lot: p.lot || '', notes: p.notes || '',
+    source: p.source || '', acq: p.acq || '', lot: p.lot || '', notes: p.notes || '', mother: !!p.mother,
   });
+  const cuttings = p.cuttings || [];
   const set = (x: Partial<typeof f>) => setF((o) => ({ ...o, ...x }));
   const close = () => closeDialog(d);
   const [groups, setGroups] = useState<Grp[]>([]);
@@ -68,10 +69,13 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
   const submit = (ev: FormEvent) => {
     ev.preventDefault();
     const eid = f.exp || null, lot = f.lot || null;
+    // A plant in a group of cuttings came from that group's mother.
+    const grp = eid ? groups.find((g) => g.id === f.grp) : undefined;
+    const from = f.source.trim() || (grp && isCut(grp) && grp.mother ? `Cutting from ${parName(grp.mother)}` : '');
     const doc: Plant = {
       ...(edit || { grpName: '', grpSpecies: '', grpVariety: '' }),
       id: edit?.id || uid(), exp: eid, tag: f.tag.trim(), grp: eid ? f.grp || null : null, status: f.status, since: f.since || null,
-      notes: f.notes.trim(), species: f.species.trim(), variety: f.variety.trim(), loc: f.loc.trim(), source: f.source.trim(),
+      notes: f.notes.trim(), species: f.species.trim(), variety: f.variety.trim(), loc: f.loc.trim(), source: from, mother: f.mother,
       acq: f.acq || null, lot, expName: eid ? S.exp.get(eid)?.name || '' : '',
       lotLabel: lot && S.lot.has(lot) ? lotName(S.lot.get(lot)!) : edit?.lotLabel || '',
       createdAt: edit?.createdAt || stamp(), updatedAt: stamp(),
@@ -126,6 +130,24 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
           </select>
         </label>
         <label>Notes<textarea rows={2} value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} /></label>
+        <label className="chk">
+          <input type="checkbox" checked={f.mother || cuttings.length > 0} disabled={cuttings.length > 0}
+            onChange={(ev) => set({ mother: ev.target.checked })} /> Mother plant, kept for taking cuttings
+        </label>
+        {cuttings.length > 0 && (
+          <div>
+            <h3 className="usesh">Cuttings taken from this plant</h3>
+            <ul className="uses">
+              {cuttings.map((c) => (
+                <li key={c.groupId}>
+                  {c.takenOn ? fdy(c.takenOn) : 'No date'} ·{' '}
+                  {S.exp.has(c.experimentId) ? <a href={`#e-${c.experimentId}`}>{c.experimentName}</a> : c.experimentName} / {c.groupName}
+                  {c.count != null && <> · <b>{plural(c.count, 'cutting')}</b></>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <footer>
           {edit && <button type="button" className="ghost danger" onClick={() => { close(); deletePlant(edit, d.kind); }}>Delete plant</button>}
           <button type="button" onClick={close}>Cancel</button>

@@ -17,12 +17,13 @@ const plantFrom = (p: J): Plant => ({
   id: p.id, exp: p.experimentId || null, grp: p.groupId || null, tag: p.tag, status: p.status, since: p.since, notes: p.notes || '',
   species: p.species || '', variety: p.variety || '', loc: p.location || '', source: p.source || '', acq: p.acquiredOn || null,
   lot: p.seedLotId || null, expName: p.experimentName || '', grpName: p.groupName || '', grpSpecies: p.groupSpecies || '',
-  grpVariety: p.groupVariety || '', lotLabel: p.seedLotLabel || '', createdAt: T(p.createdAt), updatedAt: T(p.updatedAt),
+  grpVariety: p.groupVariety || '', lotLabel: p.seedLotLabel || '', mother: !!p.mother, cuttings: p.cuttings || [],
+  createdAt: T(p.createdAt), updatedAt: T(p.updatedAt),
 });
 const plantTo = (d: Plant) => ({
   experimentId: d.exp || null, groupId: d.exp ? d.grp || null : null, tag: d.tag, status: d.status, since: d.since || null,
   notes: nz(d.notes), species: nz(d.species), variety: nz(d.variety), location: nz(d.loc), source: nz(d.source),
-  acquiredOn: d.acq || null, seedLotId: d.lot || null,
+  acquiredOn: d.acq || null, seedLotId: d.lot || null, mother: !!d.mother,
 });
 
 export const fromApi = {
@@ -40,6 +41,7 @@ export const fromApi = {
       strat: { method: s.method || 'none', start: s.startDate || null, days: s.days ?? null, temp: s.tempC ?? null },
       pre: g.pretreatment || '', sow: g.sowDate, sown: g.seedsSown, loc: g.location || '', notes: g.notes || '',
       p1: parFrom(g.parent1), p2: parFrom(g.parent2), lot: g.seedLotId || null, lotLabel: g.seedLotLabel || '',
+      prop: g.propagation === 'cutting' ? 'cutting' : 'seed', mother: parFrom(g.mother),
       createdAt: T(g.createdAt), updatedAt: T(g.updatedAt),
     };
   },
@@ -83,7 +85,8 @@ export const toApi = {
     medium: nz(d.medium),
     stratification: { method: d.strat?.method || 'none', startDate: d.strat?.start || null, days: d.strat?.days ?? null, tempC: d.strat?.temp ?? null },
     pretreatment: nz(d.pre), sowDate: d.sow || null, seedsSown: d.sown ?? null, location: nz(d.loc), notes: nz(d.notes),
-    parent1: parTo(d.p1), parent2: parTo(d.p2), seedLotId: d.lot || null,
+    parent1: parTo(d.p1), parent2: parTo(d.p2), propagation: d.prop || 'seed',
+    seedLotId: d.prop === 'cutting' ? null : d.lot || null, mother: d.prop === 'cutting' ? parTo(d.mother) : null,
   }),
   plant: plantTo,
   inv: plantTo,
@@ -117,7 +120,7 @@ export async function api<T = J>(method: string, url: string, body?: BodyInit | 
   try {
     r = await fetch(url, { method, body, headers: { 'X-Client': CID, ...headers } });
   } catch {
-    throw { status: 0, message: "Can't reach the Plant lab server." } satisfies ApiError;
+    throw { status: 0, message: "Can't reach the Seed & Flask server." } satisfies ApiError;
   }
   if (!r.ok) {
     let p: J = {};

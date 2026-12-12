@@ -2,7 +2,7 @@ import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
 import { delLog } from '../lib/actions';
 import { openDialog, S, st } from '../lib/store';
 import {
-  aboutText, col, envText, grpsOf, gStats, logsOf, parentName, PLANT_STATUS, plantsOf, replatesOf, STATUS, strat, type GStats,
+  aboutText, col, envText, grpsOf, gStats, isCut, logsOf, took, tookAll, parentName, PLANT_STATUS, plantsOf, replatesOf, STATUS, strat, type GStats,
 } from '../lib/selectors';
 import type { Exp, Grp, Log } from '../lib/types';
 import { dd, fd, fdy, r1, today } from '../lib/util';
@@ -65,16 +65,21 @@ export function ExperimentView({ id }: { id: string }) {
               </div>
             )}
             <Figs items={[
-              [sown || '—', 'seeds sown'],
-              [sown && ranked.length ? P((germ / sown) * 100) : '—', `germinated${germ ? ` (${germ})` : ''}`],
+              [sown || '—', tookAll(groups, 'seeds sown', 'cuttings taken').replace(' or ', ' and ')],
+              [sown && ranked.length ? P((germ / sown) * 100) : '—', `${tookAll(groups)}${germ ? ` (${germ})` : ''}`],
               [anyA ? alive : '—', 'alive now'],
               [day ?? '—', e.status === 'done' ? 'days run' : 'day of grow'],
             ]} />
             <p className="env">{envLog ? `Latest conditions, ${fd(envLog.date)}: ${envText(envLog.env)}` : ''}</p>
           </div>
           <figure className="chart">
-            <Curve data={groups.map((g) => ({ name: g.name, color: col(g), pts: stats.get(g.id)!.curve }))} />
-            <figcaption>Cumulative germination as % of seeds sown, by days since sowing</figcaption>
+            <Curve label={`Cumulative % ${tookAll(groups)} by group`}
+              data={groups.map((g) => ({ name: g.name, color: col(g), pts: stats.get(g.id)!.curve }))} />
+            <figcaption>
+              {groups.some(isCut)
+                ? `Cumulative % ${tookAll(groups)}, of ${tookAll(groups, 'seeds sown', 'cuttings taken')}, by days since ${tookAll(groups, 'sowing', 'taking them')}`
+                : 'Cumulative germination as % of seeds sown, by days since sowing'}
+            </figcaption>
           </figure>
         </div>
       </section>
@@ -110,10 +115,10 @@ export function ExperimentView({ id }: { id: string }) {
 
 function finding(groups: Grp[], ranked: { g: Grp; s: GStats }[]) {
   if (!groups.length) return st.canEdit ? 'Add a plant group to get started.' : 'No plant groups yet.';
-  if (!ranked.length) return 'No germination counted yet.';
+  if (!ranked.length) return groups.some(isCut) ? 'Nothing counted yet.' : 'No germination counted yet.';
   if (ranked.length === 1) {
     const x = ranked[0];
-    return `${x.g.name}: ${P(x.s.pct!)} germinated${x.s.day != null && x.s.day >= 0 ? ` by day ${x.s.day}` : ''}.`;
+    return `${x.g.name}: ${P(x.s.pct!)} ${took(x.g)}${x.s.day != null && x.s.day >= 0 ? ` by day ${x.s.day}` : ''}.`;
   }
   const [a, b] = ranked, ctrl = ranked.find((x) => x.g.control);
   if (ctrl && ctrl !== a) return `${a.g.name} leads at ${P(a.s.pct!)}, ${Math.round(a.s.pct! - ctrl.s.pct!)} points over the control.`;
@@ -126,10 +131,11 @@ function finding(groups: Grp[], ranked: { g: Grp; s: GStats }[]) {
 function GroupCard({ g, s }: { g: Grp; s: GStats }) {
   const sx = strat(g.strat);
   const rows: [string, ReactNode][] = [
-    ['Alive', s.alive != null ? `${s.alive}${s.surv != null ? ` (${Math.round(s.surv)}% of sprouted)` : ''}` : '—'],
-    ['First sprout', s.first != null ? `Day ${s.first}` : '—'],
+    ['Alive', s.alive != null ? `${s.alive}${s.surv != null ? ` (${Math.round(s.surv)}% of ${isCut(g) ? 'rooted' : 'sprouted'})` : ''}` : '—'],
+    [isCut(g) ? 'First rooted' : 'First sprout', s.first != null ? `Day ${s.first}` : '—'],
     ['T50', s.t50 != null ? `Day ${r1(s.t50)}` : '—'],
   ];
+  if (isCut(g)) rows.push(['Mother', <ParLink p={g.mother} />]);
   if (g.p1 || g.p2) rows.push(['Parents', <><ParLink p={g.p1} /> × <ParLink p={g.p2} /></>]);
   if (g.lot && !st.canEdit) rows.push(['Seed lot', g.lotLabel || 'Seed lot']);
   else if (g.lot) {
@@ -141,9 +147,9 @@ function GroupCard({ g, s }: { g: Grp; s: GStats }) {
     )]);
   }
   if (g.medium) rows.push(['Medium', g.medium]);
-  rows.push(['Stratification', <>{sx.text}{sx.state && <span className="st">{sx.state}</span>}</>]);
-  if (g.pre) rows.push(['Pretreatment', g.pre]);
-  rows.push(['Sown', g.sow ? (
+  if (!isCut(g)) rows.push(['Stratification', <>{sx.text}{sx.state && <span className="st">{sx.state}</span>}</>]);
+  if (g.pre) rows.push([isCut(g) ? 'Rooting treatment' : 'Pretreatment', g.pre]);
+  rows.push([isCut(g) ? 'Taken' : 'Sown', g.sow ? (
     <>{fdy(g.sow)}{s.day != null && <span className="st">{s.day < 0 ? `In ${-s.day} d` : `Day ${s.day}`}</span>}</>
   ) : 'Not set']);
   if (g.loc) rows.push(['Location', g.loc]);
@@ -154,12 +160,13 @@ function GroupCard({ g, s }: { g: Grp; s: GStats }) {
         <span className="dot" />
         <h3>{g.name}</h3>
         {g.control && <span className="tag">Control</span>}
+        {isCut(g) && <span className="tag">Cuttings</span>}
         {(g.p1 || g.p2) && <span className="tag">Hybrid</span>}
       </header>
       {(g.species || g.variety) && <p className="sp">{[g.species, g.variety].filter(Boolean).join(' · ')}</p>}
       <div className="big">
         <b>{s.pct != null ? Math.round(s.pct) + '%' : '—'}</b>
-        <span>germinated<br />{s.germ ?? 0} of {g.sown || '?'} seeds</span>
+        <span>{took(g)}<br />{s.germ ?? 0} of {g.sown || '?'} {isCut(g) ? 'cuttings' : 'seeds'}</span>
       </div>
       <div className="bar" aria-hidden="true">
         <i style={{ width: `${Math.min(100, s.pct || 0)}%` }} />
@@ -236,7 +243,7 @@ function Entry({ l, e }: { l: Log; e: Exp }) {
     const g = S.grp.get(gid);
     if (!g) return [];
     const parts: string[] = [];
-    if (c.g != null) parts.push(`${c.g} sprouted${g.sown ? ` (${Math.round((c.g / g.sown) * 100)}%)` : ''}`);
+    if (c.g != null) parts.push(`${c.g} ${isCut(g) ? 'rooted' : 'sprouted'}${g.sown ? ` (${Math.round((c.g / g.sown) * 100)}%)` : ''}`);
     if (c.a != null) parts.push(`${c.a} alive`);
     return [<span key={gid} className="chip" style={cvar(col(g))}><i />{g.name}: {parts.join(', ')}</span>];
   });

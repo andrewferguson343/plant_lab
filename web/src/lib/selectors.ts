@@ -162,6 +162,16 @@ export function lotState(l: Lot) {
 
 /* plants */
 export const plantSp = (p: Plant) => [p.species || p.grpSpecies, p.variety || (p.species ? '' : p.grpVariety)].filter(Boolean).join(' · ');
+/** Marked as a mother, or has had cuttings taken from it. */
+export const isMother = (p: Plant) => p.mother || p.cuttings.length > 0;
+export const isCut = (g: Grp) => g.prop === 'cutting';
+/** What a count of this group means: seeds sprout, cuttings root. */
+export const took = (g: Grp) => (isCut(g) ? 'rooted' : 'germinated');
+/** The word for a set of groups: one kind, or both. */
+export function tookAll(gs: Grp[], seed = 'germinated', cut = 'rooted') {
+  const c = gs.filter(isCut).length;
+  return c === 0 ? seed : c === gs.length ? cut : `${seed} or ${cut}`;
+}
 export const plantExp = (p: Plant) => (p.exp ? S.exp.get(p.exp)?.name || p.expName : '');
 
 /* hybrid parents: a tracked plant (any experiment) or free text */

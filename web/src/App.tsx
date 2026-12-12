@@ -16,7 +16,7 @@ import { curId, ensureLoaded, S, st, ui, useStore, viewOf } from './lib/store';
 
 /* Pages are picked by the URL hash: # experiments, #e-<id> one experiment, #seeds, #plants. */
 function Page({ view, cur }: { view: ReturnType<typeof viewOf>; cur: string | null }) {
-  if (!st.loaded.exp) return <Gate msg={st.loadErr ? "Can't reach the Plant lab server. Retrying…" : 'Opening your lab…'} />;
+  if (!st.loaded.exp) return <Gate msg={st.loadErr ? "Can't reach the Seed & Flask server. Retrying…" : 'Opening your lab…'} />;
   if (view === 'seeds') {
     if (st.loaded.lot) return <SeedsView />;
     return <Gate msg={st.loadFail.lot ? "Couldn't load the seed inventory. It will retry when the connection is back." : 'Opening seed inventory…'} />;

@@ -64,8 +64,21 @@ export interface Grp {
   p2: Par;
   lot: string | null;
   lotLabel: string;
+  /** Grown from seed, or taken as cuttings from a mother plant. For cuttings, sow is the day they were taken and sown how many. */
+  prop: 'seed' | 'cutting';
+  mother: Par;
   createdAt: number;
   updatedAt: number;
+}
+
+/** A group of cuttings taken from a mother plant. */
+export interface CuttingUse {
+  groupId: string;
+  groupName: string;
+  experimentId: string;
+  experimentName: string;
+  takenOn: string | null;
+  count: number | null;
 }
 
 export interface Plant {
@@ -87,6 +100,9 @@ export interface Plant {
   grpSpecies: string;
   grpVariety: string;
   lotLabel: string;
+  /** Marked as a mother plant. One with cuttings taken from it is a mother too: see isMother. */
+  mother: boolean;
+  cuttings: CuttingUse[];
   createdAt: number;
   updatedAt: number;
 }

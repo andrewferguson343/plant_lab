@@ -73,7 +73,7 @@ public class RequestGuardFilter extends OncePerRequestFilter {
 		boolean read = SAFE_METHODS.contains(request.getMethod());
 		boolean open = auth.publicRead() && read && !path.equals(SIGN_IN_PATH);
 		if (!signedIn && !open) {
-			response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"Plant lab\", charset=\"UTF-8\"");
+			response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"Seed & Flask\", charset=\"UTF-8\"");
 			response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
 			return;
 		}

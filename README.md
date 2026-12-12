@@ -1,4 +1,7 @@
-# Plant lab
+# Seed & Flask
+
+The grow journal behind [seedandflask.com](https://seedandflask.com). Internally the project is still
+`plantlab` (Java package, `PLANTLAB_*` settings, database name).
 
 Tracks seed and plant experiments: plant groups (medium, stratification, seeds sown, hybrid
 parents), a lab log of counts, conditions, notes and photos, and germination curves per group.
@@ -103,10 +106,10 @@ All writes are idempotent upserts keyed by client-generated UUIDs and need an `X
 | GET | `/api/experiments` | list, with `lastActivityAt` and a `summary` rollup (view `experiment_summary`) |
 | PUT / DELETE | `/api/experiments/{id}` | `flasked`, `flaskedOn`; `parentId` makes it a replate of a flasked experiment. Delete cascades to everything below (its replates stay, parentless); `?keepPlants=true` moves its plants to the inventory first |
 | GET | `/api/experiments/{id}/groups` | |
-| PUT / DELETE | `/api/groups/{id}` | `seedLotId` links the lot it sowed from and records the sowing; `?keepPlants=true` on delete keeps its plants, groupless |
+| PUT / DELETE | `/api/groups/{id}` | `propagation`: `seed` (default) or `cutting`, with a `mother` plant (tracked or by name); `seedLotId` links the lot a seed group sowed from and records the sowing; `?keepPlants=true` on delete keeps its plants, groupless |
 | GET | `/api/experiments/{id}/plants` | |
 | GET | `/api/plants` | every plant, with experiment, group and seed-lot context |
-| PUT / DELETE | `/api/plants/{id}` | `experimentId` optional; a plant with log entries can't leave its experiment |
+| PUT / DELETE | `/api/plants/{id}` | `mother` marks a mother plant; responses list the `cuttings` taken from it; `experimentId` optional; a plant with log entries can't leave its experiment |
 | GET | `/api/seed-lots` | with `onHand`, `seedsUsed` and the sowing history (`uses`) |
 | PUT / DELETE | `/api/seed-lots/{id}` | PUT takes `onHand` as counted now; delete drops its history |
 | GET | `/api/experiments/{id}/observations` | log entries with counts and photo ids |

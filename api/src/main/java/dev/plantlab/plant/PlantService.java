@@ -2,6 +2,8 @@ package dev.plantlab.plant;
 
 import java.sql.Types;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -37,7 +39,31 @@ public class PlantService {
 			rs.getString("location"), rs.getString("source"), Rows.date(rs, "acquired_on"),
 			Rows.uuid(rs, "seed_lot_id"), rs.getString("experiment_name"), rs.getString("group_name"),
 			rs.getString("group_species"), rs.getString("group_variety"), rs.getString("seed_lot_label"),
-			Rows.timestamp(rs, "created_at"), Rows.timestamp(rs, "updated_at"));
+			rs.getBoolean("is_mother"), List.of(), Rows.timestamp(rs, "created_at"), Rows.timestamp(rs, "updated_at"));
+
+	private record Cutting(UUID motherId, CuttingUse use) {
+	}
+
+	/** Adds the groups of cuttings taken from each plant. */
+	private List<Plant> withCuttings(List<Plant> plants) {
+		if (plants.isEmpty()) {
+			return plants;
+		}
+		Map<UUID, List<CuttingUse>> byMother = jdbc.sql("""
+				SELECT g.mother_plant_id, g.id, g.name, g.sow_date, g.seeds_sown, e.id AS experiment_id, e.name AS experiment_name
+				FROM treatment_group g JOIN experiment e ON e.id = g.experiment_id
+				WHERE g.mother_plant_id IN (:ids)
+				ORDER BY g.sow_date NULLS LAST, g.created_at
+				""")
+			.param("ids", plants.stream().map(Plant::id).toList())
+			.query((rs, n) -> new Cutting(Rows.uuid(rs, "mother_plant_id"), new CuttingUse(Rows.uuid(rs, "id"),
+					rs.getString("name"), Rows.uuid(rs, "experiment_id"), rs.getString("experiment_name"),
+					Rows.date(rs, "sow_date"), Rows.integer(rs, "seeds_sown"))))
+			.list()
+			.stream()
+			.collect(Collectors.groupingBy(Cutting::motherId, Collectors.mapping(Cutting::use, Collectors.toList())));
+		return plants.stream().map(p -> p.withCuttings(byMother.getOrDefault(p.id(), List.of()))).toList();
+	}
 
 	private final JdbcClient jdbc;
 
@@ -59,19 +85,20 @@ public class PlantService {
 	}
 
 	public List<Plant> listByExperiment(UUID experimentId) {
-		return jdbc.sql(SELECT + " WHERE p.experiment_id = :e ORDER BY p.tag")
+		return withCuttings(jdbc.sql(SELECT + " WHERE p.experiment_id = :e ORDER BY p.tag")
 			.param("e", experimentId)
 			.query(MAPPER)
-			.list();
+			.list());
 	}
 
 	/** Every tracked plant, in experiments or not: the inventory, and the pool hybrid parents come from. */
 	public List<Plant> listAll() {
-		return jdbc.sql(SELECT + " ORDER BY p.tag").query(MAPPER).list();
+		return withCuttings(jdbc.sql(SELECT + " ORDER BY p.tag").query(MAPPER).list());
 	}
 
 	public Optional<Plant> find(UUID id) {
-		return jdbc.sql(SELECT + " WHERE p.id = :id").param("id", id).query(MAPPER).optional();
+		return jdbc.sql(SELECT + " WHERE p.id = :id").param("id", id).query(MAPPER).optional()
+			.map(p -> withCuttings(List.of(p)).getFirst());
 	}
 
 	public void requireInExperiment(UUID experimentId, UUID plantId) {
@@ -117,14 +144,15 @@ public class PlantService {
 		}
 		jdbc.sql("""
 				INSERT INTO plant (id, experiment_id, group_id, tag, status, since, notes, species, variety, location,
-				  source, acquired_on, seed_lot_id)
+				  source, acquired_on, seed_lot_id, is_mother)
 				VALUES (:id, :experimentId, :groupId, :tag, :status, :since, :notes, :species, :variety, :location,
-				  :source, :acquiredOn, :seedLot)
+				  :source, :acquiredOn, :seedLot, :mother)
 				ON CONFLICT (id) DO UPDATE SET
 				  experiment_id = EXCLUDED.experiment_id, group_id = EXCLUDED.group_id, tag = EXCLUDED.tag,
 				  status = EXCLUDED.status, since = EXCLUDED.since, notes = EXCLUDED.notes, species = EXCLUDED.species,
 				  variety = EXCLUDED.variety, location = EXCLUDED.location, source = EXCLUDED.source,
-				  acquired_on = EXCLUDED.acquired_on, seed_lot_id = EXCLUDED.seed_lot_id, updated_at = now()
+				  acquired_on = EXCLUDED.acquired_on, seed_lot_id = EXCLUDED.seed_lot_id, is_mother = EXCLUDED.is_mother,
+				  updated_at = now()
 				""")
 			.param("id", id)
 			.param("experimentId", in.experimentId(), Types.OTHER)
@@ -139,6 +167,7 @@ public class PlantService {
 			.param("source", Rows.text(in.source()), Types.VARCHAR)
 			.param("acquiredOn", in.acquiredOn(), Types.DATE)
 			.param("seedLot", in.seedLotId(), Types.OTHER)
+			.param("mother", in.mother())
 			.update();
 		events.publishEvent(ChangeEvent.upsert("plant", id, in.experimentId(), source));
 		if (oldExperiment != null && !oldExperiment.equals(in.experimentId())) {

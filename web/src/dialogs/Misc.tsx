@@ -47,16 +47,16 @@ function csvCell(v: unknown) {
 function buildCsv(cur: string) {
   const e = S.exp.get(cur)!;
   const rows: unknown[][] = [['date', 'experiment_day', 'group', 'control', 'medium', 'parent_1', 'parent_2', 'stratification', 'seeds_sown',
-    'days_since_sow', 'sprouted', 'germination_pct', 'alive', 'temp_' + unit, 'humidity_pct', 'light_h', 'moisture', 'about', 'note']];
+    'days_since_sow', 'sprouted', 'germination_pct', 'alive', 'temp_' + unit, 'humidity_pct', 'light_h', 'moisture', 'about', 'note', 'grown_from', 'mother']];
   for (const l of logsOf(cur)) {
     const v = l.env || {}, envc = [v.t != null ? fromC(v.t) : '', v.rh ?? '', v.light ?? '', v.moist || ''];
     const dayN = e.start ? dd(e.start, l.date) + 1 : '';
     const entries = Object.entries(l.counts || {}).filter(([gid]) => S.grp.has(gid));
-    if (!entries.length) rows.push([l.date, dayN, '', '', '', '', '', '', '', '', '', '', '', ...envc, aboutText(l), l.note || '']);
+    if (!entries.length) rows.push([l.date, dayN, '', '', '', '', '', '', '', '', '', '', '', ...envc, aboutText(l), l.note || '', '', '']);
     for (const [gid, c] of entries) {
       const g = S.grp.get(gid)!;
       rows.push([l.date, dayN, g.name, g.control ? 'yes' : 'no', g.medium || '', parName(g.p1), parName(g.p2), strat(g.strat).text, g.sown ?? '',
-        g.sow ? dd(g.sow, l.date) : '', c.g ?? '', c.g != null && g.sown ? r1((c.g / g.sown) * 100) : '', c.a ?? '', ...envc, aboutText(l), l.note || '']);
+        g.sow ? dd(g.sow, l.date) : '', c.g ?? '', c.g != null && g.sown ? r1((c.g / g.sown) * 100) : '', c.a ?? '', ...envc, aboutText(l), l.note || '', g.prop, parName(g.mother)]);
     }
   }
   return rows.map((r) => r.map(csvCell).join(',')).join('\r\n');

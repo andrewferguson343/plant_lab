@@ -6,8 +6,8 @@ export interface Series {
   pts: { x: number; y: number }[];
 }
 
-/** Cumulative germination (% of seeds sown) by days since sowing, one line per group, labelled at the right. */
-export function Curve({ data }: { data: Series[] }) {
+/** Cumulative germination or rooting (% of seeds sown or cuttings taken) by day, one line per group, labelled at the right. */
+export function Curve({ data, label }: { data: Series[]; label: string }) {
   const ref = useRef<SVGSVGElement>(null);
   const [W, setW] = useState(0);
   useEffect(() => {
@@ -37,7 +37,7 @@ export function Curve({ data }: { data: Series[] }) {
   for (let v = 0; v <= maxX; v += st) ticks.push(v);
 
   return (
-    <svg ref={ref} role="img" aria-label="Cumulative germination by group" viewBox={W ? `0 0 ${W} ${H}` : undefined} height={W ? H : undefined}>
+    <svg ref={ref} role="img" aria-label={label} viewBox={W ? `0 0 ${W} ${H}` : undefined} height={W ? H : undefined}>
       {W > 0 && (
         <>
           {[0, 25, 50, 75, 100].map((v) => (

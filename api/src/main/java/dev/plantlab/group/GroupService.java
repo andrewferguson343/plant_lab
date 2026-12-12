@@ -27,10 +27,12 @@ public class GroupService {
 			SELECT g.*,
 			       p1.tag AS parent1_tag, p1.experiment_id AS parent1_experiment_id,
 			       p2.tag AS parent2_tag, p2.experiment_id AS parent2_experiment_id,
+			       pm.tag AS mother_tag, pm.experiment_id AS mother_experiment_id,
 			       NULLIF(concat_ws(' · ', sl.species, sl.variety, sl.lot_code), '') AS seed_lot_label
 			FROM treatment_group g
 			LEFT JOIN plant p1 ON p1.id = g.parent1_plant_id
 			LEFT JOIN plant p2 ON p2.id = g.parent2_plant_id
+			LEFT JOIN plant pm ON pm.id = g.mother_plant_id
 			LEFT JOIN seed_lot sl ON sl.id = g.seed_lot_id
 			""";
 
@@ -41,7 +43,8 @@ public class GroupService {
 					Rows.integer(rs, "strat_days"), Rows.decimal(rs, "strat_temp_c")),
 			rs.getString("pretreatment"), Rows.date(rs, "sow_date"), Rows.integer(rs, "seeds_sown"),
 			rs.getString("location"), rs.getString("notes"), ParentResolver.read(rs, "parent1"), ParentResolver.read(rs, "parent2"),
-			Rows.uuid(rs, "seed_lot_id"), rs.getString("seed_lot_label"),
+			Rows.uuid(rs, "seed_lot_id"), rs.getString("seed_lot_label"), rs.getString("propagation"),
+			ParentResolver.read(rs, "mother"),
 			Rows.timestamp(rs, "created_at"), Rows.timestamp(rs, "updated_at"));
 
 	private final JdbcClient jdbc;
@@ -92,6 +95,18 @@ public class GroupService {
 		Stratification s = in.stratification();
 		ParentResolver.Resolved p1 = parents.resolve(in.parent1(), "Parent 1");
 		ParentResolver.Resolved p2 = parents.resolve(in.parent2(), "Parent 2");
+		boolean cuttings = "cutting".equals(in.propagation());
+		if (cuttings && in.seedLotId() != null) {
+			throw ApiException.unprocessable("A group of cuttings doesn't sow from a seed lot");
+		}
+		ParentResolver.Resolved mother = cuttings ? parents.resolve(in.mother(), "Mother plant") : new ParentResolver.Resolved(null, null);
+		if (mother.plantId() != null && jdbc.sql("SELECT EXISTS (SELECT 1 FROM plant WHERE id = :m AND group_id = :g)")
+			.param("m", mother.plantId())
+			.param("g", id)
+			.query(Boolean.class)
+			.single()) {
+			throw ApiException.unprocessable("A plant in this group can't be its mother");
+		}
 		if (in.seedLotId() != null && !jdbc.sql("SELECT EXISTS (SELECT 1 FROM seed_lot WHERE id = :id)")
 			.param("id", in.seedLotId())
 			.query(Boolean.class)
@@ -106,10 +121,12 @@ public class GroupService {
 		jdbc.sql("""
 				INSERT INTO treatment_group (id, experiment_id, name, is_control, color, species, variety, medium,
 				  strat_method, strat_start, strat_days, strat_temp_c, pretreatment, sow_date, seeds_sown, location, notes,
-				  parent1_plant_id, parent1_name, parent2_plant_id, parent2_name, seed_lot_id)
+				  parent1_plant_id, parent1_name, parent2_plant_id, parent2_name, seed_lot_id,
+				  propagation, mother_plant_id, mother_name)
 				VALUES (:id, :experimentId, :name, :control, :color, :species, :variety, :medium,
 				  :stratMethod, :stratStart, :stratDays, :stratTemp, :pretreatment, :sowDate, :seedsSown, :location, :notes,
-				  :p1Plant, :p1Name, :p2Plant, :p2Name, :seedLot)
+				  :p1Plant, :p1Name, :p2Plant, :p2Name, :seedLot,
+				  :propagation, :motherPlant, :motherName)
 				ON CONFLICT (id) DO UPDATE SET
 				  experiment_id = EXCLUDED.experiment_id, name = EXCLUDED.name, is_control = EXCLUDED.is_control,
 				  color = EXCLUDED.color, species = EXCLUDED.species, variety = EXCLUDED.variety, medium = EXCLUDED.medium,
@@ -118,7 +135,8 @@ public class GroupService {
 				  seeds_sown = EXCLUDED.seeds_sown, location = EXCLUDED.location, notes = EXCLUDED.notes,
 				  parent1_plant_id = EXCLUDED.parent1_plant_id, parent1_name = EXCLUDED.parent1_name,
 				  parent2_plant_id = EXCLUDED.parent2_plant_id, parent2_name = EXCLUDED.parent2_name,
-				  seed_lot_id = EXCLUDED.seed_lot_id, updated_at = now()
+				  seed_lot_id = EXCLUDED.seed_lot_id, propagation = EXCLUDED.propagation,
+				  mother_plant_id = EXCLUDED.mother_plant_id, mother_name = EXCLUDED.mother_name, updated_at = now()
 				""")
 			.param("id", id)
 			.param("experimentId", in.experimentId())
@@ -142,6 +160,9 @@ public class GroupService {
 			.param("p2Plant", p2.plantId(), Types.OTHER)
 			.param("p2Name", p2.name(), Types.VARCHAR)
 			.param("seedLot", in.seedLotId(), Types.OTHER)
+			.param("propagation", in.propagation())
+			.param("motherPlant", mother.plantId(), Types.OTHER)
+			.param("motherName", mother.name(), Types.VARCHAR)
 			.update();
 		syncSeedUse(id, in);
 		events.publishEvent(ChangeEvent.upsert("group", id, in.experimentId(), source));
@@ -150,6 +171,10 @@ public class GroupService {
 			if (lot != null) {
 				events.publishEvent(ChangeEvent.upsert("seedlot", lot, null, source));
 			}
+		}
+		if (mother.plantId() != null) {
+			// the mother's list of cuttings taken from it changed
+			events.publishEvent(ChangeEvent.upsert("plant", mother.plantId(), null, source));
 		}
 		return find(id).orElseThrow();
 	}

@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Body of {@code PUT /api/plants/{id}}. No experiment means an inventory-only plant. */
+/** Body of {@code PUT /api/plants/{id}}. No experiment means an inventory-only plant; {@code mother} marks a mother plant. */
 public record PlantInput(
 		UUID experimentId,
 		UUID groupId,
@@ -21,5 +21,11 @@ public record PlantInput(
 		@Size(max = 300) String location,
 		@Size(max = 200) String source,
 		LocalDate acquiredOn,
-		UUID seedLotId) {
+		UUID seedLotId,
+		Boolean mother) {
+
+	public PlantInput {
+		mother = Boolean.TRUE.equals(mother);
+	}
+
 }

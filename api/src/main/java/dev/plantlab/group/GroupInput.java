@@ -8,10 +8,14 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
-/** Body of {@code PUT /api/groups/{id}}. */
+/**
+ * Body of {@code PUT /api/groups/{id}}. {@code propagation} is {@code seed} (the default) or {@code cutting};
+ * {@code mother} is only kept for cuttings, and {@code seedLotId} only for seed.
+ */
 public record GroupInput(
 		@NotNull UUID experimentId,
 		@NotBlank @Size(max = 120) String name,
@@ -28,12 +32,17 @@ public record GroupInput(
 		@Size(max = 20000) String notes,
 		@Valid ParentInput parent1,
 		@Valid ParentInput parent2,
-		UUID seedLotId) {
+		UUID seedLotId,
+		@Pattern(regexp = "seed|cutting") String propagation,
+		@Valid ParentInput mother) {
 
 	// Boxed + defaulted: Jackson 3 rejects a missing primitive (FAIL_ON_NULL_FOR_PRIMITIVES is on).
 	public GroupInput {
 		control = control != null && control;
 		color = color == null ? 0 : color;
+		if (propagation == null) {
+			propagation = "seed";
+		}
 		if (stratification == null) {
 			stratification = Stratification.NONE;
 		}
