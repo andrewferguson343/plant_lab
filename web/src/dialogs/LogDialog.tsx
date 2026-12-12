@@ -13,24 +13,24 @@ interface NewFile {
 /** Photos already uploaded by an earlier, failed save, so a retry doesn't upload them twice. */
 const uploaded = new WeakMap<File, string>();
 
-/** Shrinks a photo to at most 1600 px as JPEG, unless it is already small and in a format the server takes. */
+/**
+ * Redraws every photo, at most 1600 px, which also drops its metadata: phone photos carry the GPS
+ * position they were taken at, and the lab can be public. PNGs stay PNG (transparency), the rest become
+ * JPEG. GIFs pass through untouched, since redrawing would keep only their first frame.
+ */
 async function shrink(file: File): Promise<Blob> {
-  const ok = /^image\/(jpeg|png|webp|gif)$/.test(file.type);
+  if (file.type === 'image/gif') return file;
   try {
     const bm = await createImageBitmap(file);
     const s = Math.min(1, 1600 / Math.max(bm.width, bm.height));
-    if (s === 1 && ok && file.size < 1.5e6) {
-      bm.close?.();
-      return file;
-    }
     const c = document.createElement('canvas');
     c.width = Math.round(bm.width * s);
     c.height = Math.round(bm.height * s);
     c.getContext('2d')!.drawImage(bm, 0, 0, c.width, c.height);
     bm.close?.();
-    return await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('encode'))), 'image/jpeg', 0.85));
+    const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+    return await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('encode'))), type, 0.85));
   } catch {
-    if (ok) return file;
     throw { status: 0, message: "This photo's format can't be read here. Try a JPEG or PNG." } satisfies ApiError;
   }
 }

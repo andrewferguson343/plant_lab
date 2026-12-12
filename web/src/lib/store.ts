@@ -36,7 +36,33 @@ export const st = {
   inflight: 0,
   live: false,
   everLive: false,
+  /** Whether this visitor can change data. Off until the server says otherwise. */
+  canEdit: false,
+  /** Whether signing in would let them (the lab is public to read, and has a password). */
+  canSignIn: false,
 };
+
+export async function loadSession() {
+  try {
+    const s = await api<{ canEdit: boolean; canSignIn: boolean }>('GET', '/api/session');
+    st.canEdit = s.canEdit;
+    st.canSignIn = s.canSignIn;
+  } catch {
+    /* keep what we had */
+  }
+  emit();
+}
+
+/** Asks the browser to prompt for the lab password; it then sends it with every /api request. */
+export async function signIn() {
+  try {
+    await api('GET', '/api/sign-in');
+  } catch {
+    /* prompt cancelled or wrong password */
+  }
+  await loadSession();
+  if (!st.canEdit) toast('Not signed in.');
+}
 
 /* ---------- subscription ---------- */
 let version = 0;
@@ -253,8 +279,10 @@ export const ui = {
   toast: null as Toast | null,
 };
 
+const READ_ONLY_DIALOGS = new Set(['export', 'photo']);
 export function openDialog(d: Dialog) {
   if (!st.loaded.exp) return;
+  if (!st.canEdit && !READ_ONLY_DIALOGS.has(d.type)) return;
   ui.dialog = d;
   emit();
 }
@@ -341,6 +369,7 @@ export function start() {
     st.everLive = true;
     emit();
     if (again || !st.loaded.exp) loadAll();
+    if (again) loadSession();
     if (again) {
       st.loadFail.lot = st.loadFail.inv = false;
       st.expFail = null;
@@ -378,5 +407,6 @@ export function start() {
       pendingAll = pendingExp = pendingLots = pendingInv = false;
     }, 250);
   };
+  loadSession();
   loadAll();
 }

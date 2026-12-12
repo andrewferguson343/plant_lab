@@ -1,6 +1,6 @@
 import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
 import { delLog } from '../lib/actions';
-import { openDialog, S } from '../lib/store';
+import { openDialog, S, st } from '../lib/store';
 import {
   aboutText, col, envText, grpsOf, gStats, logsOf, parentName, PLANT_STATUS, plantsOf, replatesOf, STATUS, strat, type GStats,
 } from '../lib/selectors';
@@ -56,12 +56,14 @@ export function ExperimentView({ id }: { id: string }) {
               </p>
             )}
             <p className="finding">{finding(groups, ranked)}</p>
-            <div className="acts">
-              <button className="pri" onClick={() => openDialog({ type: 'log' })}>Log observation</button>
-              <button onClick={() => openDialog({ type: 'grp' })}>Add group</button>
-              {e.flasked && <button onClick={() => openDialog({ type: 'exp', parentId: e.id })}>Replate</button>}
-              <button className="ghost" onClick={() => openDialog({ type: 'exp', id: e.id })}>Edit grow</button>
-            </div>
+            {st.canEdit && (
+              <div className="acts">
+                <button className="pri" onClick={() => openDialog({ type: 'log' })}>Log observation</button>
+                <button onClick={() => openDialog({ type: 'grp' })}>Add group</button>
+                {e.flasked && <button onClick={() => openDialog({ type: 'exp', parentId: e.id })}>Replate</button>}
+                <button className="ghost" onClick={() => openDialog({ type: 'exp', id: e.id })}>Edit grow</button>
+              </div>
+            )}
             <Figs items={[
               [sown || '—', 'seeds sown'],
               [sown && ranked.length ? P((germ / sown) * 100) : '—', `germinated${germ ? ` (${germ})` : ''}`],
@@ -81,11 +83,11 @@ export function ExperimentView({ id }: { id: string }) {
         <div className="wrap">
           <div className="head">
             <h2>Plant groups</h2>
-            <button onClick={() => openDialog({ type: 'grp' })}>Add group</button>
+            {st.canEdit && <button onClick={() => openDialog({ type: 'grp' })}>Add group</button>}
           </div>
           <div className="groups">
             {groups.map((g) => <GroupCard key={g.id} g={g} s={stats.get(g.id)!} />)}
-            <button className="add" onClick={() => openDialog({ type: 'grp' })}>+ Add a plant group</button>
+            {st.canEdit && <button className="add" onClick={() => openDialog({ type: 'grp' })}>+ Add a plant group</button>}
           </div>
         </div>
       </section>
@@ -96,7 +98,7 @@ export function ExperimentView({ id }: { id: string }) {
           <div>
             <div className="head">
               <h2>Plants</h2>
-              <button onClick={() => openDialog({ type: 'plant', kind: 'plant' })}>Add plant</button>
+              {st.canEdit && <button onClick={() => openDialog({ type: 'plant', kind: 'plant' })}>Add plant</button>}
             </div>
             <ExpPlants id={id} />
           </div>
@@ -107,7 +109,7 @@ export function ExperimentView({ id }: { id: string }) {
 }
 
 function finding(groups: Grp[], ranked: { g: Grp; s: GStats }[]) {
-  if (!groups.length) return 'Add a plant group to get started.';
+  if (!groups.length) return st.canEdit ? 'Add a plant group to get started.' : 'No plant groups yet.';
   if (!ranked.length) return 'No germination counted yet.';
   if (ranked.length === 1) {
     const x = ranked[0];
@@ -122,14 +124,15 @@ function finding(groups: Grp[], ranked: { g: Grp; s: GStats }[]) {
 }
 
 function GroupCard({ g, s }: { g: Grp; s: GStats }) {
-  const st = strat(g.strat);
+  const sx = strat(g.strat);
   const rows: [string, ReactNode][] = [
     ['Alive', s.alive != null ? `${s.alive}${s.surv != null ? ` (${Math.round(s.surv)}% of sprouted)` : ''}` : '—'],
     ['First sprout', s.first != null ? `Day ${s.first}` : '—'],
     ['T50', s.t50 != null ? `Day ${r1(s.t50)}` : '—'],
   ];
   if (g.p1 || g.p2) rows.push(['Parents', <><ParLink p={g.p1} /> × <ParLink p={g.p2} /></>]);
-  if (g.lot) {
+  if (g.lot && !st.canEdit) rows.push(['Seed lot', g.lotLabel || 'Seed lot']);
+  else if (g.lot) {
     rows.push(['Seed lot', (
       <button className="link" style={{ padding: 0, minHeight: 0, fontWeight: 600, color: 'inherit' }}
         onClick={() => openDialog({ type: 'lot', id: g.lot })}>
@@ -138,7 +141,7 @@ function GroupCard({ g, s }: { g: Grp; s: GStats }) {
     )]);
   }
   if (g.medium) rows.push(['Medium', g.medium]);
-  rows.push(['Stratification', <>{st.text}{st.state && <span className="st">{st.state}</span>}</>]);
+  rows.push(['Stratification', <>{sx.text}{sx.state && <span className="st">{sx.state}</span>}</>]);
   if (g.pre) rows.push(['Pretreatment', g.pre]);
   rows.push(['Sown', g.sow ? (
     <>{fdy(g.sow)}{s.day != null && <span className="st">{s.day < 0 ? `In ${-s.day} d` : `Day ${s.day}`}</span>}</>
@@ -171,10 +174,12 @@ function GroupCard({ g, s }: { g: Grp; s: GStats }) {
         ))}
       </dl>
       {g.notes && <p className="note mut" style={{ fontSize: 15 }}>{g.notes}</p>}
-      <div className="row">
-        <button className="small pri" onClick={() => openDialog({ type: 'log', about: 'g:' + g.id })}>Log count</button>
-        <button className="small ghost" onClick={() => openDialog({ type: 'grp', id: g.id })}>Edit</button>
-      </div>
+      {st.canEdit && (
+        <div className="row">
+          <button className="small pri" onClick={() => openDialog({ type: 'log', about: 'g:' + g.id })}>Log count</button>
+          <button className="small ghost" onClick={() => openDialog({ type: 'grp', id: g.id })}>Edit</button>
+        </div>
+      )}
     </article>
   );
 }
@@ -197,7 +202,7 @@ function Timeline({ e, groups, logs }: { e: Exp; groups: Grp[]; logs: Log[] }) {
     <div>
       <div className="head">
         <h2>Lab log</h2>
-        <button className="pri" onClick={() => openDialog({ type: 'log' })}>Log observation</button>
+        {st.canEdit && <button className="pri" onClick={() => openDialog({ type: 'log' })}>Log observation</button>}
       </div>
       <div className="filters">
         <select aria-label="Filter log by group" value={fg} onChange={(ev) => { setFg(ev.target.value); setShowAll(false); }}>
@@ -255,10 +260,12 @@ function Entry({ l, e }: { l: Log; e: Exp }) {
             ))}
           </div>
         )}
-        <div className="la">
-          <button className="link" onClick={() => openDialog({ type: 'log', id: l.id })}>Edit</button>
-          <button className="link danger" onClick={() => delLog(l.id)}>Delete</button>
-        </div>
+        {st.canEdit && (
+          <div className="la">
+            <button className="link" onClick={() => openDialog({ type: 'log', id: l.id })}>Edit</button>
+            <button className="link danger" onClick={() => delLog(l.id)}>Delete</button>
+          </div>
+        )}
       </div>
     </li>
   );
@@ -266,7 +273,7 @@ function Entry({ l, e }: { l: Log; e: Exp }) {
 
 function ExpPlants({ id }: { id: string }) {
   const ps = plantsOf(id);
-  if (!ps.length) return <p className="emptyl">No individual plants yet. Add one when a seedling earns its own tag.</p>;
+  if (!ps.length) return <p className="emptyl">No individual plants yet.{st.canEdit && ' Add one when a seedling earns its own tag.'}</p>;
   return (
     <div className="scroll">
       <table className="stack">
@@ -285,7 +292,7 @@ function ExpPlants({ id }: { id: string }) {
                 <td data-l="Location">{p.loc}</td>
                 <td data-l="Notes">{p.notes}</td>
                 <td data-l="">
-                  <button className="small ghost" onClick={() => openDialog({ type: 'plant', id: p.id, kind: 'plant' })}>Edit</button>
+                  {st.canEdit && <button className="small ghost" onClick={() => openDialog({ type: 'plant', id: p.id, kind: 'plant' })}>Edit</button>}
                 </td>
               </tr>
             );

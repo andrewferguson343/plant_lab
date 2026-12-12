@@ -1,4 +1,4 @@
-import { openDialog, S } from '../lib/store';
+import { openDialog, S, st } from '../lib/store';
 import { dayInfo, lastActivity, loggedInfo, parentName, replatesOf, SORDER, STATUS } from '../lib/selectors';
 import type { Exp } from '../lib/types';
 import { fd, matches, plural } from '../lib/util';
@@ -46,7 +46,7 @@ export function ExperimentsList() {
               <h1>Grows</h1>
               <p className="mut" style={{ marginTop: 10 }}>{sub}</p>
             </div>
-            <button className="pri" onClick={() => openDialog({ type: 'exp' })}>New grow</button>
+            {st.canEdit && <button className="pri" onClick={() => openDialog({ type: 'exp' })}>New grow</button>}
           </div>
           <Figs items={[
             [n.active, 'running now'],

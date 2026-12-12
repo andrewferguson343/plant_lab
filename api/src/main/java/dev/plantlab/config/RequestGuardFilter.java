@@ -20,7 +20,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Small, single-user security layer:
  * <ul>
- * <li>optional HTTP basic auth (on when {@code plantlab.auth.password} is set),</li>
+ * <li>optional HTTP basic auth (on when {@code plantlab.auth.password} is set); with
+ * {@code plantlab.auth.public-read}, reads are open to anyone and only writes need the password,</li>
  * <li>CSRF guard: mutating /api calls must carry the custom {@code X-Client} header, which a
  * cross-site form cannot send and a cross-site fetch cannot send without a CORS preflight we never
  * approve,</li>
@@ -31,6 +32,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class RequestGuardFilter extends OncePerRequestFilter {
 
 	public static final String CLIENT_HEADER = "X-Client";
+
+	/** Request attribute: whether this request may change data. */
+	public static final String CAN_EDIT = "plantlab.canEdit";
+
+	/** Always asks for the password, so the browser prompts and then remembers it for all of /api/. */
+	public static final String SIGN_IN_PATH = "/api/sign-in";
 
 	private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
 
@@ -62,11 +69,15 @@ public class RequestGuardFilter extends OncePerRequestFilter {
 			chain.doFilter(request, response);
 			return;
 		}
-		if (auth.enabled() && !authorized(request.getHeader(HttpHeaders.AUTHORIZATION))) {
+		boolean signedIn = !auth.enabled() || authorized(request.getHeader(HttpHeaders.AUTHORIZATION));
+		boolean read = SAFE_METHODS.contains(request.getMethod());
+		boolean open = auth.publicRead() && read && !path.equals(SIGN_IN_PATH);
+		if (!signedIn && !open) {
 			response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"Plant lab\", charset=\"UTF-8\"");
 			response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
 			return;
 		}
+		request.setAttribute(CAN_EDIT, signedIn);
 		if (path.startsWith("/api/") && !SAFE_METHODS.contains(request.getMethod())
 				&& request.getHeader(CLIENT_HEADER) == null) {
 			response.setStatus(HttpServletResponse.SC_FORBIDDEN);

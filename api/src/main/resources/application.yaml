@@ -25,6 +25,8 @@ spring:
       lifecycle-management: start-only
 
 server:
+  # Hosts such as Railway pick the port and pass it in PORT.
+  port: ${PORT:8080}
   compression:
     enabled: true
     mime-types: text/html,text/css,application/javascript,application/json
@@ -44,6 +46,8 @@ plantlab:
     username: plant
     # Set PLANTLAB_AUTH_PASSWORD to turn basic auth on.
     password: ""
+    # With a password: true lets anyone view; only changes need it (PLANTLAB_AUTH_PUBLIC_READ).
+    public-read: false
   photos:
     max-bytes: 33554432
     orphan-grace: 24h

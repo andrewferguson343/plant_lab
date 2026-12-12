@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { openDialog, st, type View } from '../lib/store';
+import { openDialog, signIn, st, type View } from '../lib/store';
 
 function syncState() {
   if (st.inflight) return { text: 'Saving', color: '#f0c64a' };
@@ -32,12 +32,9 @@ export function Header({ view, cur }: { view: View; cur: string | null }) {
       <span className="sync" style={{ '--sc': sync.color } as CSSProperties}>
         {sync.text}
       </span>
-      {cur && (
-        <>
-          <button className="ghost" onClick={() => openDialog({ type: 'export' })}>Export</button>
-          <button className="pri" onClick={() => openDialog({ type: 'exp' })}>New grow</button>
-        </>
-      )}
+      {cur && <button className="ghost" onClick={() => openDialog({ type: 'export' })}>Export</button>}
+      {cur && st.canEdit && <button className="pri" onClick={() => openDialog({ type: 'exp' })}>New grow</button>}
+      {st.canSignIn && <button className="ghost" onClick={signIn}>Sign in</button>}
     </header>
   );
 }

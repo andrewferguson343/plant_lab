@@ -75,6 +75,7 @@ fix forward with a new one. Add columns as nullable or with a default so old row
 
 ```bash
 cp .env.example .env     # set POSTGRES_PASSWORD; set PLANTLAB_PASSWORD if reachable beyond your LAN
+                         # PLANTLAB_PUBLIC_READ=true: anyone can view, only changes need the password
 docker compose up -d --build
 ```
 
@@ -113,6 +114,8 @@ All writes are idempotent upserts keyed by client-generated UUIDs and need an `X
 | POST | `/api/photos` | raw image body; JPEG, PNG, WebP or GIF, sniffed from the bytes |
 | GET | `/api/photos/{id}` | |
 | GET | `/api/events` | server-sent change events |
+| GET | `/api/session` | `canEdit`, and `canSignIn` when the lab is public to read and has a password |
+| GET | `/api/sign-in` | always asks for the password, so the browser prompts and then sends it for all of `/api/` |
 | GET | `/actuator/health` | no auth |
 
 Unattached photos (an entry deleted and not undone) are swept after 24 hours.

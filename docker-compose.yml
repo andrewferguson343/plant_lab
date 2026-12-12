@@ -14,6 +14,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       PLANTLAB_AUTH_USERNAME: ${PLANTLAB_USER:-plant}
       PLANTLAB_AUTH_PASSWORD: ${PLANTLAB_PASSWORD:-}
+      PLANTLAB_AUTH_PUBLIC_READ: ${PLANTLAB_PUBLIC_READ:-false}
     depends_on:
       db:
         condition: service_healthy

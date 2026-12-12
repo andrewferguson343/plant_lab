@@ -1,4 +1,4 @@
-import { openDialog, S } from '../lib/store';
+import { openDialog, S, st } from '../lib/store';
 import { fmtQty, lotName, lotState, parName, strat } from '../lib/selectors';
 import type { Lot } from '../lib/types';
 import { fdy, matches, plural, r1 } from '../lib/util';
@@ -43,7 +43,7 @@ export function SeedsView() {
                 {all.length ? `${plural(n.active, 'active lot')}${n.arch ? ` · ${n.arch} archived` : ''}` : 'Every packet, jar and harvest you own, with what is left in it.'}
               </p>
             </div>
-            <button className="pri" onClick={() => openDialog({ type: 'lot' })}>Add seed lot</button>
+            {st.canEdit && <button className="pri" onClick={() => openDialog({ type: 'lot' })}>Add seed lot</button>}
           </div>
           <Figs items={[
             [n.active, 'active lots'],
@@ -93,9 +93,9 @@ function Row({ l }: { l: Lot }) {
   const s = lotState(l), flag = s === 'low' ? 'Low' : s === 'empty' ? 'Empty' : l.archived ? 'Archived' : '';
   const open = () => openDialog({ type: 'lot', id: l.id });
   return (
-    <tr data-id={l.id} onClick={(ev) => !(ev.target as HTMLElement).closest('a,button') && open()}>
+    <tr data-id={st.canEdit ? l.id : undefined} onClick={(ev) => st.canEdit && !(ev.target as HTMLElement).closest('a,button') && open()}>
       <td data-l="Seed">
-        <button className="link" onClick={open}>{l.species}</button>
+        {st.canEdit ? <button className="link" onClick={open}>{l.species}</button> : <b>{l.species}</b>}
         <small>{[l.variety, l.source, l.code && `lot ${l.code}`].filter(Boolean).join(' · ')}</small>
       </td>
       <td data-l="On hand" className="num">

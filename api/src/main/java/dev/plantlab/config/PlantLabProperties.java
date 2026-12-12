@@ -12,8 +12,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("plantlab")
 public record PlantLabProperties(@DefaultValue Auth auth, @DefaultValue Photos photos) {
 
-	/** Optional HTTP basic auth. Disabled while {@code password} is blank. */
-	public record Auth(@DefaultValue("plant") String username, @DefaultValue("") String password) {
+	/**
+	 * Optional HTTP basic auth. Disabled while {@code password} is blank. With {@code publicRead}, anyone can view
+	 * the lab and only changes need the password.
+	 */
+	public record Auth(@DefaultValue("plant") String username, @DefaultValue("") String password,
+			@DefaultValue("false") boolean publicRead) {
 		public boolean enabled() {
 			return password != null && !password.isBlank();
 		}

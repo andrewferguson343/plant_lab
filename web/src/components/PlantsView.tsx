@@ -1,4 +1,4 @@
-import { openDialog, S } from '../lib/store';
+import { openDialog, S, st } from '../lib/store';
 import { GONE, PLANT_STATUS, plantExp, plantSp } from '../lib/selectors';
 import type { Plant } from '../lib/types';
 import { fdy, matches } from '../lib/util';
@@ -41,7 +41,7 @@ export function PlantsView() {
                 {all.length ? `${n.living} living${n.gone ? ` · ${n.gone} died or given away` : ''}` : 'Every plant you track, in a grow or not.'}
               </p>
             </div>
-            <button className="pri" onClick={() => openDialog({ type: 'plant', kind: 'inv' })}>Add plant</button>
+            {st.canEdit && <button className="pri" onClick={() => openDialog({ type: 'plant', kind: 'inv' })}>Add plant</button>}
           </div>
           <Figs items={[
             [n.living, 'living plants'],
@@ -91,8 +91,8 @@ function Row({ p }: { p: Plant }) {
   const from = [p.source, p.lotLabel && `Seed: ${p.lotLabel}`].filter(Boolean).join(' · ');
   const open = () => openDialog({ type: 'plant', id: p.id, kind: 'inv' });
   return (
-    <tr data-id={p.id} onClick={(ev) => !(ev.target as HTMLElement).closest('a,button') && open()}>
-      <td data-l="Plant"><button className="link" onClick={open}>{p.tag}</button><small>{plantSp(p)}</small></td>
+    <tr data-id={st.canEdit ? p.id : undefined} onClick={(ev) => st.canEdit && !(ev.target as HTMLElement).closest('a,button') && open()}>
+      <td data-l="Plant">{st.canEdit ? <button className="link" onClick={open}>{p.tag}</button> : <b>{p.tag}</b>}<small>{plantSp(p)}</small></td>
       <td data-l="Status"><span className={`status${GONE.has(p.status) ? ' gone' : ''}`}>{PLANT_STATUS[p.status] || p.status}</span></td>
       <td data-l="Grow">
         {p.exp ? <><a href={`#e-${p.exp}`}>{plantExp(p)}</a>{p.grpName && <small>{p.grpName}</small>}</> : <span className="mut">—</span>}
