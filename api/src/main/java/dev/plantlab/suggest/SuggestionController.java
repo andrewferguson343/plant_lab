@@ -17,7 +17,11 @@ class SuggestionController {
 	record Variety(String species, String variety) {
 	}
 
-	record Suggestions(List<String> species, List<Variety> varieties, List<String> media, List<String> locations,
+	/** A common name and the scientific name most often used with it. */
+	record Name(String common, String scientific) {
+	}
+
+	record Suggestions(List<String> species, List<String> scientific, List<Name> names, List<Variety> varieties, List<String> media, List<String> locations,
 			List<String> storage, List<String> suppliers, List<String> origins) {
 	}
 
@@ -33,6 +37,8 @@ class SuggestionController {
 	Suggestions suggestions() {
 		return new Suggestions(
 				values("SELECT species FROM plant UNION ALL SELECT species FROM treatment_group UNION ALL SELECT species FROM seed_lot UNION ALL SELECT species FROM stock"),
+				values("SELECT scientific_name FROM seed_lot UNION ALL SELECT scientific_name FROM treatment_group"),
+				names(),
 				varieties(),
 				values("SELECT medium FROM treatment_group"),
 				values("SELECT location FROM plant UNION ALL SELECT location FROM treatment_group UNION ALL SELECT location FROM stock"),
@@ -52,6 +58,21 @@ class SuggestionController {
 				LIMIT %d
 				""".formatted(union, LIMIT))
 			.query(String.class)
+			.list();
+	}
+
+	private List<Name> names() {
+		return jdbc.sql("""
+				SELECT DISTINCT ON (lower(c)) c AS common, s AS scientific
+				FROM (
+				  SELECT trim(species) AS c, trim(scientific_name) AS s, count(*) OVER (PARTITION BY lower(trim(species)), lower(trim(scientific_name))) AS n
+				  FROM (SELECT species, scientific_name FROM seed_lot UNION ALL SELECT species, scientific_name FROM treatment_group) AS u
+				) AS t
+				WHERE c <> '' AND s <> ''
+				ORDER BY lower(c), n DESC
+				LIMIT %d
+				""".formatted(LIMIT))
+			.query((rs, n) -> new Name(rs.getString("common"), rs.getString("scientific")))
 			.list();
 	}
 

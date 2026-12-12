@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { deleteGrp, parIn } from '../lib/actions';
 import { errText } from '../lib/api';
 import {
-  closeDialog, convertShown, curId, fromC, loadInv, loadLots, loadPicks, picks, put, S, setUnit, st, toast, toC, unit, type Dialog,
+  closeDialog, convertShown, curId, sciFor, fromC, loadInv, loadLots, loadPicks, picks, put, S, setUnit, st, toast, toC, unit, type Dialog,
 } from '../lib/store';
 import { fmtQty, grpsOf, lotName, parLabel, pickLabel } from '../lib/selectors';
 import type { Grp } from '../lib/types';
@@ -35,6 +35,8 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
       control: !!g.control,
       lot: g.lot || '',
       species: prev ? prev.species : g.species || '',
+      sci: prev ? prev.sci : g.sci || '',
+      sciAuto: false,
       variety: prev ? prev.variety : g.variety || '',
       p1: parLabel(g.p1 ?? null),
       p2: parLabel(g.p2 ?? null),
@@ -51,6 +53,11 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
     };
   });
   const set = (p: Partial<typeof f>) => setF((o) => ({ ...o, ...p }));
+  // A common name used before fills in its scientific name, unless you typed one yourself.
+  const setCommon = (species: string) => {
+    const known = sciFor(species);
+    set(f.sciAuto || !f.sci.trim() ? { species, sci: known, sciAuto: !!known } : { species });
+  };
   const close = () => closeDialog(d);
   useEffect(() => {
     loadPicks(pickLabel);
@@ -62,6 +69,7 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
     const p: Partial<typeof f> = { lot: id };
     if (l) {
       if (!f.species.trim()) p.species = l.species;
+      if (!f.sci.trim()) p.sci = l.sci;
       if (!f.variety.trim()) p.variety = l.variety || l.source || '';
       if (!f.p1.trim() && l.p1) p.p1 = parLabel(l.p1);
       if (!f.p2.trim() && l.p2) p.p2 = parLabel(l.p2);
@@ -108,7 +116,7 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
     const doc: Grp = {
       ...(edit ?? { stock: null }),
       id: edit?.id || uid(), exp: edit?.exp || cur, name: f.name.trim(), color: f.color, control: f.control,
-      species: f.species.trim(), variety: f.variety.trim(), medium: f.medium.trim(),
+      species: f.species.trim(), sci: f.sci.trim(), variety: f.variety.trim(), medium: f.medium.trim(),
       strat: { method: f.method, start: f.sStart || null, days: num(f.sDays), temp: toC(num(f.sTemp)) },
       pre: f.pre.trim(), sow: f.sow || null, sown: num(f.sown), loc: f.loc.trim(), notes: f.notes.trim(),
       p1: parIn(f.p1, edit?.p1 ?? null, lotDoc?.p1 ?? null), p2: parIn(f.p2, edit?.p2 ?? null, lotDoc?.p2 ?? null),
@@ -168,9 +176,10 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
           </>
         )}
         <div className="two">
-          <label>Species<input list="sug-species" autoComplete="off" value={f.species} onChange={(ev) => set({ species: ev.target.value })} /></label>
-          <label>Variety or seed source<input list="sug-variety" autoComplete="off" value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
+          <label>Common name<input list="sug-species" autoComplete="off" value={f.species} onChange={(ev) => setCommon(ev.target.value)} /></label>
+          <label>Scientific name<input className="sci" list="sug-sci" autoComplete="off" value={f.sci} onChange={(ev) => set({ sci: ev.target.value, sciAuto: false })} /></label>
         </div>
+        <label>Variety or seed source<input list="sug-variety" autoComplete="off" value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
         {!cut && <fieldset>
           <legend>Parents, for a hybrid seed lot</legend>
           <div className="two">

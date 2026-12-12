@@ -87,7 +87,7 @@ public class SeedLotService {
 		}
 		return spec.query((rs, n) -> {
 			UUID lotId = Rows.uuid(rs, "id");
-			return new SeedLot(lotId, rs.getString("species"), rs.getString("variety"), rs.getString("source_type"),
+			return new SeedLot(lotId, rs.getString("species"), rs.getString("scientific_name"), rs.getString("variety"), rs.getString("source_type"),
 					rs.getString("source"), rs.getString("lot_code"), Rows.date(rs, "acquired_on"),
 					Rows.integer(rs, "harvest_year"), rs.getBigDecimal("on_hand").doubleValue(), rs.getString("unit"),
 					Rows.decimal(rs, "low_stock_at"), Rows.decimal(rs, "germ_test_pct"),
@@ -114,14 +114,14 @@ public class SeedLotService {
 				: 0;
 		Stratification s = in.stratification();
 		jdbc.sql("""
-				INSERT INTO seed_lot (id, species, variety, source_type, source, lot_code, acquired_on, harvest_year,
+				INSERT INTO seed_lot (id, species, scientific_name, variety, source_type, source, lot_code, acquired_on, harvest_year,
 				  quantity, unit, low_stock_at, germ_test_pct, germ_tested_on, strat_method, strat_days, strat_temp_c,
 				  storage, parent1_plant_id, parent1_name, parent2_plant_id, parent2_name, pelleted, archived, notes)
-				VALUES (:id, :species, :variety, :sourceType, :source, :lotCode, :acquiredOn, :harvestYear,
+				VALUES (:id, :species, :scientific, :variety, :sourceType, :source, :lotCode, :acquiredOn, :harvestYear,
 				  :quantity, :unit, :lowStockAt, :germTestPct, :germTestedOn, :stratMethod, :stratDays, :stratTemp,
 				  :storage, :p1Plant, :p1Name, :p2Plant, :p2Name, :pelleted, :archived, :notes)
 				ON CONFLICT (id) DO UPDATE SET
-				  species = EXCLUDED.species, variety = EXCLUDED.variety, source_type = EXCLUDED.source_type,
+				  species = EXCLUDED.species, scientific_name = EXCLUDED.scientific_name, variety = EXCLUDED.variety, source_type = EXCLUDED.source_type,
 				  source = EXCLUDED.source, lot_code = EXCLUDED.lot_code, acquired_on = EXCLUDED.acquired_on,
 				  harvest_year = EXCLUDED.harvest_year, quantity = EXCLUDED.quantity, unit = EXCLUDED.unit,
 				  low_stock_at = EXCLUDED.low_stock_at, germ_test_pct = EXCLUDED.germ_test_pct,
@@ -133,6 +133,7 @@ public class SeedLotService {
 				""")
 			.param("id", id)
 			.param("species", in.species().strip())
+			.param("scientific", Rows.text(in.scientificName()), Types.VARCHAR)
 			.param("variety", Rows.text(in.variety()), Types.VARCHAR)
 			.param("sourceType", in.sourceType(), Types.VARCHAR)
 			.param("source", Rows.text(in.source()), Types.VARCHAR)

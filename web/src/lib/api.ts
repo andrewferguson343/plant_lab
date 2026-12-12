@@ -36,7 +36,7 @@ export const fromApi = {
   grp: (g: J): Grp => {
     const s = g.stratification || {};
     return {
-      id: g.id, exp: g.experimentId, name: g.name, control: g.control, color: g.color, species: g.species || '',
+      id: g.id, exp: g.experimentId, name: g.name, control: g.control, color: g.color, species: g.species || '', sci: g.scientificName || '',
       variety: g.variety || '', medium: g.medium || '',
       strat: { method: s.method || 'none', start: s.startDate || null, days: s.days ?? null, temp: s.tempC ?? null },
       pre: g.pretreatment || '', sow: g.sowDate, sown: g.seedsSown, loc: g.location || '', notes: g.notes || '',
@@ -54,7 +54,7 @@ export const fromApi = {
   lot: (l: J): Lot => {
     const s = l.stratification || {};
     return {
-      id: l.id, species: l.species, variety: l.variety || '', srcType: l.sourceType || '', source: l.source || '',
+      id: l.id, species: l.species, sci: l.scientificName || '', variety: l.variety || '', srcType: l.sourceType || '', source: l.source || '',
       code: l.lotCode || '', acquired: l.acquiredOn || null, year: l.harvestYear ?? null, onHand: l.onHand, unit: l.unit,
       low: l.lowStockAt ?? null, germ: l.germTestPct ?? null, germOn: l.germTestedOn || null,
       strat: { method: s.method || 'none', days: s.days ?? null, temp: s.tempC ?? null }, storage: l.storage || '',
@@ -85,7 +85,7 @@ export const toApi = {
     flasked: !!d.flasked, flaskedOn: d.flasked ? d.flaskedOn || null : null, parentId: d.parent || null,
   }),
   grp: (d: Grp) => ({
-    experimentId: d.exp, name: d.name, control: !!d.control, color: d.color ?? 0, species: nz(d.species), variety: nz(d.variety),
+    experimentId: d.exp, name: d.name, control: !!d.control, color: d.color ?? 0, species: nz(d.species), scientificName: nz(d.sci), variety: nz(d.variety),
     medium: nz(d.medium),
     stratification: { method: d.strat?.method || 'none', startDate: d.strat?.start || null, days: d.strat?.days ?? null, tempC: d.strat?.temp ?? null },
     pretreatment: nz(d.pre), sowDate: d.sow || null, seedsSown: d.sown ?? null, location: nz(d.loc), notes: nz(d.notes),
@@ -96,7 +96,7 @@ export const toApi = {
   inv: plantTo,
   stock: (d: Stock) => ({ species: d.species, variety: nz(d.variety), location: nz(d.loc), notes: nz(d.notes) }),
   lot: (d: Lot) => ({
-    species: d.species, variety: nz(d.variety), sourceType: d.srcType || null, source: nz(d.source), lotCode: nz(d.code),
+    species: d.species, scientificName: nz(d.sci), variety: nz(d.variety), sourceType: d.srcType || null, source: nz(d.source), lotCode: nz(d.code),
     acquiredOn: d.acquired || null, harvestYear: d.year ?? null, onHand: d.onHand ?? 0, unit: d.unit || 'seeds',
     lowStockAt: d.low ?? null, germTestPct: d.germ ?? null, germTestedOn: d.germOn || null,
     stratification: { method: d.strat?.method || 'none', startDate: null, days: d.strat?.days ?? null, tempC: d.strat?.temp ?? null },

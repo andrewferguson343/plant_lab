@@ -22,6 +22,7 @@ public record GroupInput(
 		Boolean control,
 		@Min(0) @Max(5) Integer color,
 		@Size(max = 200) String species,
+		@Size(max = 200) String scientificName,
 		@Size(max = 200) String variety,
 		@Size(max = 200) String medium,
 		@Valid Stratification stratification,

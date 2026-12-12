@@ -305,6 +305,9 @@ export async function loadPicks(label: (p: Plant) => string) {
 /* ---------- quick picks for free-text fields, from everything entered so far ---------- */
 export interface Suggestions {
   species: string[];
+  scientific: string[];
+  /** Common names with the scientific name most used with each. */
+  names: { common: string; scientific: string }[];
   varieties: { species: string; variety: string }[];
   media: string[];
   locations: string[];
@@ -312,7 +315,10 @@ export interface Suggestions {
   suppliers: string[];
   origins: string[];
 }
-export let sug: Suggestions = { species: [], varieties: [], media: [], locations: [], storage: [], suppliers: [], origins: [] };
+export let sug: Suggestions = { species: [], scientific: [], names: [], varieties: [], media: [], locations: [], storage: [], suppliers: [], origins: [] };
+/** The scientific name used before with this common name, if any. */
+export const sciFor = (common: string) => sug.names.find((n) => n.common.toLowerCase() === common.trim().toLowerCase())?.scientific || '';
+
 export async function loadSuggestions() {
   try {
     sug = await api<Suggestions>('GET', '/api/suggestions');

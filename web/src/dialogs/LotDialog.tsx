@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { deleteLot, parIn } from '../lib/actions';
 import { errText } from '../lib/api';
-import { closeDialog, fromC, loadLots, loadPicks, put, S, toast, toC, unit, type Dialog } from '../lib/store';
+import { closeDialog, fromC, loadLots, loadPicks, put, S, sciFor, toast, toC, unit, type Dialog } from '../lib/store';
 import { parLabel, pickLabel } from '../lib/selectors';
 import type { Lot } from '../lib/types';
 import { fdy, iv, num, r1, stamp, today, uid } from '../lib/util';
@@ -31,13 +31,18 @@ export function LotDialog({ d }: { d: Extract<Dialog, { type: 'lot' }> }) {
 function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
   const l: Partial<Lot> = edit || {};
   const [f, setF] = useState({
-    species: l.species || '', variety: l.variety || '', qty: edit ? String(r1(edit.onHand)) : '', unit: l.unit || 'seeds',
+    species: l.species || '', sci: l.sci || '', sciAuto: false, variety: l.variety || '', qty: edit ? String(r1(edit.onHand)) : '', unit: l.unit || 'seeds',
     low: iv(l.low), storage: l.storage || '', srcType: l.srcType || '', source: l.source || '', code: l.code || '',
     year: iv(l.year), acquired: l.acquired || (edit ? '' : today()), germ: iv(l.germ), germOn: l.germOn || '',
     method: l.strat?.method || 'none', sDays: iv(l.strat?.days), sTemp: iv(l.strat ? fromC(l.strat.temp) : null),
     p1: parLabel(l.p1 ?? null), p2: parLabel(l.p2 ?? null), notes: l.notes || '', pelleted: !!l.pelleted, archived: !!l.archived,
   });
   const set = (p: Partial<typeof f>) => setF((o) => ({ ...o, ...p }));
+  // A common name used before fills in its scientific name, unless you typed one yourself.
+  const setCommon = (species: string) => {
+    const known = sciFor(species);
+    set(f.sciAuto || !f.sci.trim() ? { species, sci: known, sciAuto: !!known } : { species });
+  };
   useEffect(() => {
     loadPicks(pickLabel);
   }, []);
@@ -45,7 +50,7 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
   const submit = (ev: FormEvent) => {
     ev.preventDefault();
     const doc: Lot = {
-      ...(edit ?? {}), id: edit?.id || uid(), species: f.species.trim(), variety: f.variety.trim(), srcType: f.srcType,
+      ...(edit ?? {}), id: edit?.id || uid(), species: f.species.trim(), sci: f.sci.trim(), variety: f.variety.trim(), srcType: f.srcType,
       source: f.source.trim(), code: f.code.trim(), acquired: f.acquired || null, year: num(f.year), onHand: num(f.qty) ?? 0,
       unit: f.unit, low: num(f.low), germ: num(f.germ), germOn: f.germOn || null,
       strat: { method: f.method, days: num(f.sDays), temp: toC(num(f.sTemp)) }, storage: f.storage.trim(),
@@ -62,9 +67,10 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
       <form onSubmit={submit}>
         <h2>{edit ? 'Edit seed lot' : 'New seed lot'}</h2>
         <div className="two">
-          <label>Species<input list="sug-species" autoComplete="off" required maxLength={200} value={f.species} onChange={(ev) => set({ species: ev.target.value })} /></label>
-          <label>Variety<input list="sug-variety" autoComplete="off" maxLength={200} value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
+          <label>Common name<input list="sug-species" autoComplete="off" required maxLength={200} value={f.species} onChange={(ev) => setCommon(ev.target.value)} /></label>
+          <label>Scientific name<input className="sci" list="sug-sci" autoComplete="off" maxLength={200} value={f.sci} onChange={(ev) => set({ sci: ev.target.value, sciAuto: false })} /></label>
         </div>
+        <label>Variety<input list="sug-variety" autoComplete="off" maxLength={200} value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
         <label className="chk"><input type="checkbox" checked={f.pelleted} onChange={(ev) => set({ pelleted: ev.target.checked })} /> Pelleted seed</label>
         <div className="two">
           <label>On hand<input type="number" min={0} step="any" required inputMode="decimal" value={f.qty} onChange={(ev) => set({ qty: ev.target.value })} /></label>

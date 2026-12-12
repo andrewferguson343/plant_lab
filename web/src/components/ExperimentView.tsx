@@ -180,7 +180,9 @@ function GroupCard({ g, s }: { g: Grp; s: GStats }) {
         {isCut(g) && <span className="tag">Cuttings</span>}
         {(g.p1 || g.p2) && <span className="tag">Hybrid</span>}
       </header>
-      {(g.species || g.variety) && <p className="sp">{[g.species, g.variety].filter(Boolean).join(' · ')}</p>}
+      {(g.species || g.sci || g.variety) && (
+        <p className="sp">{[g.species, g.variety].filter(Boolean).join(' · ')}{g.sci && <>{g.species || g.variety ? ' · ' : ''}<i>{g.sci}</i></>}</p>
+      )}
       <div className="big">
         <b>{s.pct != null ? Math.round(s.pct) + '%' : '—'}</b>
         <span>{took(g)}<br />{s.germ ?? 0} of {g.sown || '?'} {isCut(g) ? 'cuttings' : 'seeds'}</span>

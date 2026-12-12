@@ -25,7 +25,7 @@ export function SeedsView() {
   const q = sv.q.trim().toLowerCase();
   const rows = all
     .filter((l) => sv.status === 'all' || (sv.status === 'arch' ? l.archived : !l.archived && (sv.status === 'active' || lotState(l) === sv.status)))
-    .filter((l) => matches(q, [l.species, l.variety, l.pelleted && 'pelleted', l.source, l.code, l.storage, l.notes, parName(l.p1), parName(l.p2)]));
+    .filter((l) => matches(q, [l.species, l.sci, l.variety, l.pelleted && 'pelleted', l.source, l.code, l.storage, l.notes, parName(l.p1), parName(l.p2)]));
   const by = SORTS[sv.sort] || SORTS.species;
   rows.sort((a, b) => by(a, b) * sv.dir || lotName(a).localeCompare(lotName(b)));
   const onSort = (k: string) => sortBy(k, ['species']);
@@ -95,6 +95,7 @@ function Row({ l }: { l: Lot }) {
     <tr data-id={st.canEdit ? l.id : undefined} onClick={(ev) => st.canEdit && !(ev.target as HTMLElement).closest('a,button') && open()}>
       <td data-l="Seed">
         {st.canEdit ? <button className="link" onClick={open}>{l.species}</button> : <b>{l.species}</b>}
+        {l.sci && <small><i>{l.sci}</i></small>}
         <small>{[l.variety, l.pelleted && 'Pelleted', l.source, l.code && `lot ${l.code}`].filter(Boolean).join(' · ')}</small>
       </td>
       <td data-l="On hand" className="num">

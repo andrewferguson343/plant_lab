@@ -53,7 +53,10 @@ export interface Grp {
   name: string;
   control: boolean;
   color: number;
+  /** Common name. */
   species: string;
+  /** Scientific (botanical) name. */
+  sci: string;
   variety: string;
   medium: string;
   strat: Strat;
@@ -150,7 +153,10 @@ export interface SeedUse {
 
 export interface Lot {
   id: string;
+  /** Common name. */
   species: string;
+  /** Scientific (botanical) name. */
+  sci: string;
   variety: string;
   srcType: string;
   source: string;

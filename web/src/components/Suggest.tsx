@@ -7,7 +7,7 @@ const MEDIA = ['Seed-starting mix', 'Peat + perlite 1:1', 'Coco coir', 'Coco coi
 
 /**
  * Datalists for a form's free-text fields, filled from everything entered before. Inputs use them with
- * list="sug-species", "sug-variety" (varieties of the species typed), "sug-media", "sug-loc",
+ * list="sug-species", "sug-sci", "sug-variety" (varieties of the species typed), "sug-media", "sug-loc",
  * "sug-storage", "sug-suppliers" and "sug-origins".
  */
 export function Suggest({ species = '' }: { species?: string }) {
@@ -24,6 +24,7 @@ export function Suggest({ species = '' }: { species?: string }) {
   return (
     <>
       {list('sug-species', sug.species)}
+      {list('sug-sci', sug.scientific)}
       {list('sug-variety', varieties)}
       {list('sug-media', media)}
       {list('sug-loc', sug.locations)}

@@ -40,7 +40,7 @@ public class GroupService {
 
 	private static final RowMapper<TreatmentGroup> MAPPER = (rs, n) -> new TreatmentGroup(Rows.uuid(rs, "id"),
 			Rows.uuid(rs, "experiment_id"), rs.getString("name"), rs.getBoolean("is_control"), rs.getInt("color"),
-			rs.getString("species"), rs.getString("variety"), rs.getString("medium"),
+			rs.getString("species"), rs.getString("scientific_name"), rs.getString("variety"), rs.getString("medium"),
 			new Stratification(rs.getString("strat_method"), Rows.date(rs, "strat_start"),
 					Rows.integer(rs, "strat_days"), Rows.decimal(rs, "strat_temp_c")),
 			rs.getString("pretreatment"), Rows.date(rs, "sow_date"), Rows.integer(rs, "seeds_sown"),
@@ -125,17 +125,17 @@ public class GroupService {
 			.optional()
 			.orElse(null);
 		jdbc.sql("""
-				INSERT INTO treatment_group (id, experiment_id, name, is_control, color, species, variety, medium,
+				INSERT INTO treatment_group (id, experiment_id, name, is_control, color, species, scientific_name, variety, medium,
 				  strat_method, strat_start, strat_days, strat_temp_c, pretreatment, sow_date, seeds_sown, location, notes,
 				  parent1_plant_id, parent1_name, parent2_plant_id, parent2_name, seed_lot_id,
 				  propagation, mother_plant_id, mother_name)
-				VALUES (:id, :experimentId, :name, :control, :color, :species, :variety, :medium,
+				VALUES (:id, :experimentId, :name, :control, :color, :species, :scientific, :variety, :medium,
 				  :stratMethod, :stratStart, :stratDays, :stratTemp, :pretreatment, :sowDate, :seedsSown, :location, :notes,
 				  :p1Plant, :p1Name, :p2Plant, :p2Name, :seedLot,
 				  :propagation, :motherPlant, :motherName)
 				ON CONFLICT (id) DO UPDATE SET
 				  experiment_id = EXCLUDED.experiment_id, name = EXCLUDED.name, is_control = EXCLUDED.is_control,
-				  color = EXCLUDED.color, species = EXCLUDED.species, variety = EXCLUDED.variety, medium = EXCLUDED.medium,
+				  color = EXCLUDED.color, species = EXCLUDED.species, scientific_name = EXCLUDED.scientific_name, variety = EXCLUDED.variety, medium = EXCLUDED.medium,
 				  strat_method = EXCLUDED.strat_method, strat_start = EXCLUDED.strat_start, strat_days = EXCLUDED.strat_days,
 				  strat_temp_c = EXCLUDED.strat_temp_c, pretreatment = EXCLUDED.pretreatment, sow_date = EXCLUDED.sow_date,
 				  seeds_sown = EXCLUDED.seeds_sown, location = EXCLUDED.location, notes = EXCLUDED.notes,
@@ -150,6 +150,7 @@ public class GroupService {
 			.param("control", in.control())
 			.param("color", in.color())
 			.param("species", Rows.text(in.species()), Types.VARCHAR)
+			.param("scientific", Rows.text(in.scientificName()), Types.VARCHAR)
 			.param("variety", Rows.text(in.variety()), Types.VARCHAR)
 			.param("medium", Rows.text(in.medium()), Types.VARCHAR)
 			.param("stratMethod", s.method())

@@ -75,7 +75,7 @@ export function ExpDialog({ d }: { d: Extract<Dialog, { type: 'exp' }> }) {
     };
     const group: Grp = {
       id: uid(), exp: id, name: 'Cuttings', control: false, color: 0,
-      species: m ? m.species || m.grpSpecies : '', variety: m ? m.variety || (m.species ? '' : m.grpVariety) : '', medium: '',
+      species: m ? m.species || m.grpSpecies : '', sci: '', variety: m ? m.variety || (m.species ? '' : m.grpVariety) : '', medium: '',
       strat: { method: 'none', start: null, days: null, temp: null }, pre: '', sow: f.cutOn || null, sown: num(f.cutCount), loc: '', notes: '',
       p1: null, p2: null, lot: null, lotLabel: '', prop: 'cutting', mother, stock: null, createdAt: now, updatedAt: now,
     };

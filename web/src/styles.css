@@ -223,3 +223,4 @@ dialog footer .danger{margin-right:auto}
 .treelink{color:var(--band-ink);font-weight:600}
 .small-link{align-self:center;font-size:14px;color:var(--mut);font-weight:600}
 .status.poor{color:var(--warn);border-color:var(--warn)}
+input.sci{font-style:italic}

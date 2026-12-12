@@ -21,6 +21,7 @@ import dev.plantlab.group.Stratification;
  */
 public record SeedLotInput(
 		@NotBlank @Size(max = 200) String species,
+		@Size(max = 200) String scientificName,
 		@Size(max = 200) String variety,
 		@Pattern(regexp = "purchased|saved|trade|wild|other") String sourceType,
 		@Size(max = 200) String source,
