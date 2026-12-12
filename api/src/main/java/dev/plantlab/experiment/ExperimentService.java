@@ -19,16 +19,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class ExperimentService {
 
 	private static final String SELECT = """
-			SELECT e.*, s.*,
+			SELECT e.*, s.*, par.name AS parent_name,
+			       (SELECT count(*) FROM experiment c WHERE c.parent_id = e.id)::int AS replate_count,
 			       GREATEST(e.updated_at, (SELECT max(o.updated_at) FROM observation o WHERE o.experiment_id = e.id))
 			         AS last_activity_at
 			FROM experiment e
 			JOIN experiment_summary s ON s.experiment_id = e.id
+			LEFT JOIN experiment par ON par.id = e.parent_id
 			""";
 
 	private static final RowMapper<Experiment> MAPPER = (rs, n) -> new Experiment(Rows.uuid(rs, "id"),
 			rs.getString("name"), rs.getString("hypothesis"), rs.getString("status"), Rows.date(rs, "start_date"),
-			Rows.date(rs, "end_date"), rs.getString("notes"), Rows.timestamp(rs, "created_at"),
+			Rows.date(rs, "end_date"), rs.getString("notes"), rs.getBoolean("flasked"), Rows.date(rs, "flasked_on"),
+			Rows.uuid(rs, "parent_id"), rs.getString("parent_name"), rs.getInt("replate_count"), Rows.timestamp(rs, "created_at"),
 			Rows.timestamp(rs, "updated_at"), Rows.timestamp(rs, "last_activity_at"),
 			new ExperimentSummary(rs.getInt("group_count"), rs.getInt("plant_count"), rs.getInt("observation_count"),
 					rs.getString("species"), Rows.longValue(rs, "seeds_sown"), Rows.longValue(rs, "sprouted"),
@@ -65,12 +68,14 @@ public class ExperimentService {
 
 	@Transactional
 	public Experiment upsert(UUID id, ExperimentInput in, String source) {
+		checkLineage(id, in);
 		jdbc.sql("""
-				INSERT INTO experiment (id, name, hypothesis, status, start_date, end_date, notes)
-				VALUES (:id, :name, :hypothesis, :status, :startDate, :endDate, :notes)
+				INSERT INTO experiment (id, name, hypothesis, status, start_date, end_date, notes, flasked, flasked_on, parent_id)
+				VALUES (:id, :name, :hypothesis, :status, :startDate, :endDate, :notes, :flasked, :flaskedOn, :parentId)
 				ON CONFLICT (id) DO UPDATE SET
 				  name = EXCLUDED.name, hypothesis = EXCLUDED.hypothesis, status = EXCLUDED.status,
 				  start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date, notes = EXCLUDED.notes,
+				  flasked = EXCLUDED.flasked, flasked_on = EXCLUDED.flasked_on, parent_id = EXCLUDED.parent_id,
 				  updated_at = now()
 				""")
 			.param("id", id)
@@ -80,6 +85,9 @@ public class ExperimentService {
 			.param("startDate", in.startDate(), Types.DATE)
 			.param("endDate", in.endDate(), Types.DATE)
 			.param("notes", Rows.text(in.notes()), Types.VARCHAR)
+			.param("flasked", in.flasked())
+			.param("flaskedOn", in.flasked() ? in.flaskedOn() : null, Types.DATE)
+			.param("parentId", in.parentId(), Types.OTHER)
 			.update();
 		// Keep the experiment name in seed-lot sowing history current (it is a snapshot for after deletes).
 		jdbc.sql("UPDATE seed_use SET experiment_name = :name WHERE experiment_id = :id")
@@ -90,7 +98,49 @@ public class ExperimentService {
 		return find(id).orElseThrow();
 	}
 
-	/** Deletes the experiment and, by cascade, its groups, plants and log entries. */
+	/**
+	 * A replate's parent must exist, be flasked, and not be the experiment itself or one of its own replates
+	 * (down any number of generations). An experiment with replates must stay flasked.
+	 */
+	private void checkLineage(UUID id, ExperimentInput in) {
+		UUID parentId = in.parentId();
+		if (parentId != null) {
+			if (parentId.equals(id)) {
+				throw ApiException.unprocessable("An experiment can't be a replate of itself");
+			}
+			Boolean flasked = jdbc.sql("SELECT flasked FROM experiment WHERE id = :id")
+				.param("id", parentId)
+				.query(Boolean.class)
+				.optional()
+				.orElseThrow(() -> ApiException.unprocessable("Experiment " + parentId + " does not exist"));
+			if (!flasked) {
+				throw ApiException.unprocessable("Only a flasked experiment can be replated. Mark the parent flasked first.");
+			}
+			boolean cycle = jdbc.sql("""
+					WITH RECURSIVE up AS (
+					  SELECT id, parent_id FROM experiment WHERE id = :parentId
+					  UNION
+					  SELECT e.id, e.parent_id FROM experiment e JOIN up ON e.id = up.parent_id
+					)
+					SELECT EXISTS (SELECT 1 FROM up WHERE id = :id)
+					""").param("parentId", parentId).param("id", id).query(Boolean.class).single();
+			if (cycle) {
+				throw ApiException.unprocessable("That experiment is a replate of this one, so it can't be its parent");
+			}
+		}
+		if (!in.flasked()) {
+			int replates = jdbc.sql("SELECT count(*) FROM experiment WHERE parent_id = :id")
+				.param("id", id)
+				.query(Integer.class)
+				.single();
+			if (replates > 0) {
+				throw ApiException.unprocessable("This experiment has " + replates + " replate" + (replates == 1 ? "" : "s")
+						+ ", so it must stay flasked");
+			}
+		}
+	}
+
+	/** Deletes the experiment and, by cascade, its groups, plants and log entries. Its replates stay, without a parent. */
 	@Transactional
 	public void delete(UUID id, boolean keepPlants, String source) {
 		if (keepPlants) {
