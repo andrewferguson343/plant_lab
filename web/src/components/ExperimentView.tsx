@@ -46,7 +46,7 @@ export function ExperimentView({ id }: { id: string }) {
               {e.start && <span>{e.start > today() ? 'Starts' : 'Started'} {fdy(e.start)}</span>}
               {e.end && <span>Ends {fdy(e.end)}</span>}
             </p>
-            <h1>{e.name || 'Untitled experiment'}</h1>
+            <h1>{e.name || 'Untitled grow'}</h1>
             {e.hyp && <p className="hyp">{e.hyp}</p>}
             {(e.parent || reps.length > 0) && (
               <p className="lineage">
@@ -60,13 +60,13 @@ export function ExperimentView({ id }: { id: string }) {
               <button className="pri" onClick={() => openDialog({ type: 'log' })}>Log observation</button>
               <button onClick={() => openDialog({ type: 'grp' })}>Add group</button>
               {e.flasked && <button onClick={() => openDialog({ type: 'exp', parentId: e.id })}>Replate</button>}
-              <button className="ghost" onClick={() => openDialog({ type: 'exp', id: e.id })}>Edit experiment</button>
+              <button className="ghost" onClick={() => openDialog({ type: 'exp', id: e.id })}>Edit grow</button>
             </div>
             <Figs items={[
               [sown || '—', 'seeds sown'],
               [sown && ranked.length ? P((germ / sown) * 100) : '—', `germinated${germ ? ` (${germ})` : ''}`],
               [anyA ? alive : '—', 'alive now'],
-              [day ?? '—', e.status === 'done' ? 'days run' : 'day of experiment'],
+              [day ?? '—', e.status === 'done' ? 'days run' : 'day of grow'],
             ]} />
             <p className="env">{envLog ? `Latest conditions, ${fd(envLog.date)}: ${envText(envLog.env)}` : ''}</p>
           </div>

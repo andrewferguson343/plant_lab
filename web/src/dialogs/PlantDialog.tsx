@@ -95,9 +95,9 @@ export function PlantDialog({ d }: { d: Extract<Dialog, { type: 'plant' }> }) {
           </label>
         </div>
         <div className="two">
-          <label>Experiment
+          <label>Grow
             <select value={f.exp} onChange={(ev) => set({ exp: ev.target.value, grp: '' })}>
-              <option value="">Not in an experiment</option>
+              <option value="">Not in a grow</option>
               {exps.map((e) => <option key={e.id} value={e.id}>{e.name}{e.status === 'done' ? ' (finished)' : ''}</option>)}
             </select>
           </label>

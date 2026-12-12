@@ -51,10 +51,10 @@ export function ExpDialog({ d }: { d: Extract<Dialog, { type: 'exp' }> }) {
   return (
     <Modal onClose={close}>
       <form onSubmit={submit}>
-        <h2>{edit ? 'Edit experiment' : par ? `Replate “${par.name}”` : 'New experiment'}</h2>
+        <h2>{edit ? 'Edit grow' : par ? `Replate “${par.name}”` : 'New grow'}</h2>
         <label>Name<input required maxLength={120} placeholder="e.g. Spring tomatoes" value={f.name} onChange={(ev) => set({ name: ev.target.value })} /></label>
-        <label>Hypothesis or question
-          <textarea rows={2} placeholder="e.g. 30 days cold-moist beats 14 days for A. tuberosa" value={f.hyp} onChange={(ev) => set({ hyp: ev.target.value })} />
+        <label>Goal or question
+          <textarea rows={2} placeholder="e.g. 20 milkweed seedlings for the south bed, or: does 30 days cold beat 14?" value={f.hyp} onChange={(ev) => set({ hyp: ev.target.value })} />
         </label>
         <div className="two">
           <label>Status
@@ -84,7 +84,7 @@ export function ExpDialog({ d }: { d: Extract<Dialog, { type: 'exp' }> }) {
         {nr > 0 && <p className="hint">Has {plural(nr, 'replate')}, so it stays flasked.</p>}
         <label>Notes<textarea rows={3} value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} /></label>
         <footer>
-          {edit && <button type="button" className="ghost danger" onClick={() => { close(); deleteExp(edit); }}>Delete experiment</button>}
+          {edit && <button type="button" className="ghost danger" onClick={() => { close(); deleteExp(edit); }}>Delete grow</button>}
           <button type="button" onClick={close}>Cancel</button>
           <button className="pri" type="submit">Save</button>
         </footer>

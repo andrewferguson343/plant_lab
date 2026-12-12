@@ -25,7 +25,7 @@ export const col = (g?: { color: number } | null) => `var(--s${(g?.color ?? 0) %
 
 /* flasking lineage: replates are child experiments of the flasked experiment they came from */
 export const replatesOf = (id: string) => [...S.exp.values()].filter((x) => x.parent === id).sort(byCreated);
-export const parentName = (e: Partial<Exp>) => (e.parent && S.exp.get(e.parent)?.name) || e.parentName || 'a deleted experiment';
+export const parentName = (e: Partial<Exp>) => (e.parent && S.exp.get(e.parent)?.name) || e.parentName || 'a deleted grow';
 export function descendantsOf(id: string) {
   const out = new Set<string>(), stack = [id];
   while (stack.length) {
@@ -140,7 +140,7 @@ export function aboutText(l: Log) {
     const g = S.grp.get(l.grp);
     return g ? g.name : 'Group (removed)';
   }
-  return 'Whole experiment';
+  return 'Whole grow';
 }
 
 /* seed lots */
@@ -165,7 +165,7 @@ export const plantSp = (p: Plant) => [p.species || p.grpSpecies, p.variety || (p
 export const plantExp = (p: Plant) => (p.exp ? S.exp.get(p.exp)?.name || p.expName : '');
 
 /* hybrid parents: a tracked plant (any experiment) or free text */
-export const expName = (id: string | null) => (id ? S.exp.get(id)?.name || 'another experiment' : 'no experiment');
+export const expName = (id: string | null) => (id ? S.exp.get(id)?.name || 'another grow' : 'no grow');
 export const pickLabel = (p: Plant) => `${p.tag} · ${expName(p.exp)}`;
 export const parLabel = (p: Par) => (!p ? '' : p.plant && p.tag ? `${p.tag} · ${expName(p.exp)}` : p.name || '');
 export const parName = (p: Par) => (p ? p.tag || p.name || '' : '');

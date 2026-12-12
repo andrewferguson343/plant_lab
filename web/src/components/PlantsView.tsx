@@ -38,7 +38,7 @@ export function PlantsView() {
             <div>
               <h1>Plants</h1>
               <p className="mut" style={{ marginTop: 10 }}>
-                {all.length ? `${n.living} living${n.gone ? ` · ${n.gone} died or given away` : ''}` : 'Every plant you track, in an experiment or not.'}
+                {all.length ? `${n.living} living${n.gone ? ` · ${n.gone} died or given away` : ''}` : 'Every plant you track, in a grow or not.'}
               </p>
             </div>
             <button className="pri" onClick={() => openDialog({ type: 'plant', kind: 'inv' })}>Add plant</button>
@@ -47,7 +47,7 @@ export function PlantsView() {
             [n.living, 'living plants'],
             [new Set(live.map((p) => (p.species || p.grpSpecies).toLowerCase()).filter(Boolean)).size, 'species'],
             [live.filter((p) => p.status === 'flowering' || p.status === 'fruiting').length, 'flowering or fruiting'],
-            [n.own, 'outside experiments'],
+            [n.own, 'outside grows'],
           ]} />
         </div>
       </section>
@@ -55,9 +55,9 @@ export function PlantsView() {
         <div className="wrap">
           <div className="lbar">
             <Tabs label="Filter plants"
-              defs={[['living', 'Living'], ['inexp', 'In experiments'], ['own', 'On their own'], ['gone', 'Died or given away'], ['all', 'All']]}
+              defs={[['living', 'Living'], ['inexp', 'In grows'], ['own', 'On their own'], ['gone', 'Died or given away'], ['all', 'All']]}
               counts={n} value={pv.status} onChange={(status) => set({ status })} />
-            <input type="search" placeholder="Search tag, species, location, experiment" aria-label="Search plants" value={pv.q}
+            <input type="search" placeholder="Search tag, species, location, grow" aria-label="Search plants" value={pv.q}
               onChange={(e) => set({ q: e.target.value })} />
           </div>
           <div className="scroll">
@@ -66,7 +66,7 @@ export function PlantsView() {
                 <tr>
                   {th('tag', 'Plant')}
                   {th('status', 'Status')}
-                  {th('exp', 'Experiment')}
+                  {th('exp', 'Grow')}
                   {th('loc', 'Location')}
                   {th('since', 'Since')}
                   <th>Came from</th>
@@ -75,7 +75,7 @@ export function PlantsView() {
               <tbody>
                 {rows.length ? rows.map((p) => <Row key={p.id} p={p} />) : (
                   <tr><td colSpan={6} className="mut" style={{ textAlign: 'center', padding: 28 }}>
-                    {all.length ? 'No plants match.' : 'No plants yet. Add one, or tag seedlings inside an experiment.'}
+                    {all.length ? 'No plants match.' : 'No plants yet. Add one, or tag seedlings inside a grow.'}
                   </td></tr>
                 )}
               </tbody>
@@ -94,7 +94,7 @@ function Row({ p }: { p: Plant }) {
     <tr data-id={p.id} onClick={(ev) => !(ev.target as HTMLElement).closest('a,button') && open()}>
       <td data-l="Plant"><button className="link" onClick={open}>{p.tag}</button><small>{plantSp(p)}</small></td>
       <td data-l="Status"><span className={`status${GONE.has(p.status) ? ' gone' : ''}`}>{PLANT_STATUS[p.status] || p.status}</span></td>
-      <td data-l="Experiment">
+      <td data-l="Grow">
         {p.exp ? <><a href={`#e-${p.exp}`}>{plantExp(p)}</a>{p.grpName && <small>{p.grpName}</small>}</> : <span className="mut">—</span>}
       </td>
       <td data-l="Location">{p.loc || '—'}</td>

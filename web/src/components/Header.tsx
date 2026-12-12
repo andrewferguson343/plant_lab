@@ -10,10 +10,10 @@ function syncState() {
 
 export function Header({ view, cur }: { view: View; cur: string | null }) {
   const sync = syncState();
-  const nav: [string, View, string][] = [['#', 'exps', 'Experiments'], ['#seeds', 'seeds', 'Seeds'], ['#plants', 'plants', 'Plants']];
+  const nav: [string, View, string][] = [['#', 'exps', 'Grows'], ['#seeds', 'seeds', 'Seeds'], ['#plants', 'plants', 'Plants']];
   return (
     <header className="top">
-      <a className="brand" href="#" aria-label="Plant lab: all experiments">
+      <a className="brand" href="#" aria-label="Plant lab: all grows">
         <svg viewBox="0 0 32 32" aria-hidden="true">
           <path d="M16 29V15" stroke="#c4ef4f" strokeWidth="2.6" strokeLinecap="round" fill="none" />
           <path d="M16 16C16 9 11 5 4 5c0 7 5 11 12 11Z" fill="#c4ef4f" />
@@ -35,7 +35,7 @@ export function Header({ view, cur }: { view: View; cur: string | null }) {
       {cur && (
         <>
           <button className="ghost" onClick={() => openDialog({ type: 'export' })}>Export</button>
-          <button className="pri" onClick={() => openDialog({ type: 'exp' })}>New experiment</button>
+          <button className="pri" onClick={() => openDialog({ type: 'exp' })}>New grow</button>
         </>
       )}
     </header>

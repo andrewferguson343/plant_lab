@@ -5,7 +5,7 @@ parents), a lab log of counts, conditions, notes and photos, and germination cur
 
 Three sections:
 
-- **Experiments** (`#`): every experiment in one table with its germination rollup; click through
+- **Grows** (`#`): every grow (an experiment, in the API and database) in one table with its germination rollup; click through
   to the detail page (`#e-<id>`). An experiment can be marked flasked, and a flasked one can be replated:
   the replate is a new experiment linked to it as its parent, and can be flasked and replated in turn.
 - **Seeds** (`#seeds`): seed lots (packets, jars, your own harvests). A plant group can name the

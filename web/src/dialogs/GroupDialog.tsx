@@ -140,7 +140,7 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
             <label>Parent 1 (seed)<input list="plantPicks" autoComplete="off" placeholder="Tracked plant or any name" value={f.p1} onChange={(ev) => set({ p1: ev.target.value })} /></label>
             <label>Parent 2 (pollen)<input list="plantPicks" autoComplete="off" placeholder="Tracked plant or any name" value={f.p2} onChange={(ev) => set({ p2: ev.target.value })} /></label>
           </div>
-          <p className="hint">Pick a tracked plant from any experiment to link the lineage, or type a name such as Cherokee Purple. Leave both empty if this lot is not a cross.</p>
+          <p className="hint">Pick a tracked plant from any grow to link the lineage, or type a name such as Cherokee Purple. Leave both empty if this lot is not a cross.</p>
         </fieldset>
         <PlantPicks />
         <label>Planting medium<input list="media" placeholder="e.g. Peat + perlite 1:1" value={f.medium} onChange={(ev) => set({ medium: ev.target.value })} /></label>

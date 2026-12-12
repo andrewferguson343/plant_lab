@@ -28,7 +28,7 @@ function Page({ view, cur }: { view: ReturnType<typeof viewOf>; cur: string | nu
   if (!S.exp.size) return <Empty />;
   if (!cur) return <ExperimentsList />;
   if (st.expLoaded !== cur) {
-    return <Gate msg={st.expFail === cur ? "Couldn't load this experiment. It will retry when the connection is back." : 'Opening experiment…'} />;
+    return <Gate msg={st.expFail === cur ? "Couldn't load this grow. It will retry when the connection is back." : 'Opening grow…'} />;
   }
   return <ExperimentView key={cur} id={cur} />;
 }

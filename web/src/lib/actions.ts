@@ -48,7 +48,7 @@ export async function deleteGrp(g: Grp) {
   const np = plural(ps.length, 'plant');
   const ok = await confirmDel(
     `Delete group “${g.name}”? Its counts in ${plural(own.length + shared.length, 'log entry', 'log entries')} go with it.`,
-    ps.length ? `Keep its ${np} in this experiment, without a group. Unticked, they're deleted too.` : null,
+    ps.length ? `Keep its ${np} in this grow, without a group. Unticked, they're deleted too.` : null,
   );
   if (!ok) return;
   const keep = ps.length > 0 && ok.keep;
@@ -69,7 +69,7 @@ export async function deleteGrp(g: Grp) {
     S.log.set(l.id, { ...l, counts: c });
   }
   emit();
-  toast(keep ? `Deleted “${g.name}”. Its ${np} stay in the experiment.` : `Deleted “${g.name}”`, async () => {
+  toast(keep ? `Deleted “${g.name}”. Its ${np} stay in the grow.` : `Deleted “${g.name}”`, async () => {
     try {
       await put('grp', g);
       await pool(ps.map((p) => () => put('plant', p)));

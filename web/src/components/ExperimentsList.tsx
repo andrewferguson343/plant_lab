@@ -43,10 +43,10 @@ export function ExperimentsList() {
         <div className="wrap">
           <div className="head" style={{ margin: 0 }}>
             <div>
-              <h1>Experiments</h1>
+              <h1>Grows</h1>
               <p className="mut" style={{ marginTop: 10 }}>{sub}</p>
             </div>
-            <button className="pri" onClick={() => openDialog({ type: 'exp' })}>New experiment</button>
+            <button className="pri" onClick={() => openDialog({ type: 'exp' })}>New grow</button>
           </div>
           <Figs items={[
             [n.active, 'running now'],
@@ -61,14 +61,14 @@ export function ExperimentsList() {
           <div className="lbar">
             <Tabs label="Filter by status" defs={[['all', 'All'], ['active', 'Running'], ['planning', 'Planning'], ['done', 'Finished']]}
               counts={n} value={lf.status} onChange={(status) => set({ status })} />
-            <input type="search" placeholder="Search name, species, notes" aria-label="Search experiments" value={lf.q}
+            <input type="search" placeholder="Search name, species, notes" aria-label="Search grows" value={lf.q}
               onChange={(e) => set({ q: e.target.value })} />
           </div>
           <div className="scroll">
             <table className="stack xt">
               <thead>
                 <tr>
-                  {th('name', 'Experiment')}
+                  {th('name', 'Grow')}
                   {th('status', 'Status')}
                   {th('day', 'Day')}
                   {th('sown', 'Sown')}
@@ -80,7 +80,7 @@ export function ExperimentsList() {
               </thead>
               <tbody>
                 {rows.length ? rows.map((e) => <Row key={e.id} e={e} />) : (
-                  <tr><td colSpan={8} className="mut" style={{ textAlign: 'center', padding: 28 }}>No experiments match.</td></tr>
+                  <tr><td colSpan={8} className="mut" style={{ textAlign: 'center', padding: 28 }}>No grows match.</td></tr>
                 )}
               </tbody>
             </table>
@@ -104,7 +104,7 @@ function Row({ e }: { e: Exp }) {
     <tr data-id={e.id} onClick={(ev) => {
       if (!(ev.target as HTMLElement).closest('a')) location.hash = 'e-' + e.id;
     }}>
-      <td data-l="Experiment"><a href={`#e-${e.id}`}>{e.name}</a><small>{sub}</small></td>
+      <td data-l="Grow"><a href={`#e-${e.id}`}>{e.name}</a><small>{sub}</small></td>
       <td data-l="Status"><span className={`status ${e.status === 'active' ? 'active' : ''}`}>{STATUS[e.status] || e.status}</span></td>
       <td data-l="Day" className="num">{d.text}</td>
       <td data-l="Sown" className="num">{s.seedsSown ?? '—'}</td>

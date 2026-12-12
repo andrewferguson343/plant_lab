@@ -32,7 +32,7 @@ export function PhotoDialog({ d }: { d: Extract<Dialog, { type: 'photo' }> }) {
     <Modal id="dlgPhoto" onClose={close}>
       <div className="dbody">
         <button type="button" onClick={close}>Close</button>
-        <img src={`/api/photos/${encodeURIComponent(d.id)}`} alt="Experiment photo" />
+        <img src={`/api/photos/${encodeURIComponent(d.id)}`} alt="Grow photo" />
       </div>
     </Modal>
   );
@@ -91,10 +91,10 @@ export function ExportDialog({ d }: { d: Extract<Dialog, { type: 'export' }> }) 
     <Modal onClose={close}>
       <div className="dbody">
         <h2>Export</h2>
-        <p className="mut">Take an experiment out for a spreadsheet or a fit in R. For a full backup, use pg_dump (see the README).</p>
+        <p className="mut">Take a grow out for a spreadsheet or a fit in R. For a full backup, use pg_dump (see the README).</p>
         <div className="row">
-          <button className="pri" onClick={() => download(`${slug}-${today()}.csv`, buildCsv(cur), 'text/csv')}>Counts for this experiment (CSV)</button>
-          <button onClick={json}>This experiment (JSON)</button>
+          <button className="pri" onClick={() => download(`${slug}-${today()}.csv`, buildCsv(cur), 'text/csv')}>Counts for this grow (CSV)</button>
+          <button onClick={json}>This grow (JSON)</button>
         </div>
         <p className="hint">{msg}</p>
         <footer><button type="button" onClick={close}>Done</button></footer>

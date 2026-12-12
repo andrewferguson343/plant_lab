@@ -149,7 +149,7 @@ export function LogDialog({ d }: { d: Extract<Dialog, { type: 'log' }> }) {
           <label>Date<input type="date" required value={date} onChange={(ev) => setDate(ev.target.value)} /></label>
           <label>About
             <select value={about} onChange={(ev) => setAbout(ev.target.value)}>
-              <option value="e">Whole experiment</option>
+              <option value="e">Whole grow</option>
               {all.map((g) => <option key={g.id} value={'g:' + g.id}>{g.name}</option>)}
               {ps.map((p) => <option key={p.id} value={'p:' + p.id}>Plant {p.tag}</option>)}
             </select>

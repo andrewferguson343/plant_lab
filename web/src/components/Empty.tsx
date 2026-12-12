@@ -19,18 +19,18 @@ export function Empty() {
           <rect x="48" y="112" width="164" height="5" rx="2.5" fill="#f09a63" />
           <ellipse cx="130" cy="116" rx="72" ry="6" fill="#3b2a1e" />
         </svg>
-        <h1>Start your first experiment</h1>
+        <h1>Start your first grow</h1>
         <p className="mut">
           Set up your plant groups, count what comes up, and Plant lab charts germination for each group. Track a single grow or
           test several setups side by side. Everything syncs live across your devices.
         </p>
         <ol className="steps">
-          <li>Experiment</li>
+          <li>Grow</li>
           <li>Plant groups</li>
           <li>Log counts and conditions</li>
           <li>Chart germination</li>
         </ol>
-        <button className="pri" onClick={() => openDialog({ type: 'exp' })}>New experiment</button>
+        <button className="pri" onClick={() => openDialog({ type: 'exp' })}>New grow</button>
       </div>
     </section>
   );
