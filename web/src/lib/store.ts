@@ -5,8 +5,8 @@
  */
 import { useSyncExternalStore } from 'react';
 import { api, CID, errText, fromApi, toApi } from './api';
-import type { Exp, Grp, Log, Lot, Plant, Stock } from './types';
-import { r1 } from './util';
+import type { CalItem, Exp, Grp, Log, Lot, Plant, Stock } from './types';
+import { r1, today } from './util';
 
 export interface Docs {
   exp: Exp;
@@ -28,7 +28,7 @@ export const S: { [K in Kind]: Map<string, Docs[K]> } = {
 };
 
 export const st = {
-  loaded: { exp: false, lot: false, inv: false, stock: false },
+  loaded: { exp: false, lot: false, inv: false, stock: false, cal: false },
   loadFail: { lot: false, inv: false, stock: false },
   loadErr: false,
   /** The experiment whose groups, plants and log are in S. */
@@ -133,6 +133,7 @@ export function put<K extends Kind>(k: K, doc: Docs[K]): Promise<Docs[K]> {
   const body = JSON.stringify((toApi[k] as (d: Docs[K]) => unknown)(doc));
   return serial(k + doc.id, () => api('PUT', `/api/${PATHS[k]}/${doc.id}`, body, { 'Content-Type': 'application/json' }))
     .then((r) => {
+      if (k === 'exp' || k === 'grp' || k === 'log') calendarDirty();
       const d = (fromApi[k] as (j: unknown) => Docs[K])(r);
       if (m.has(d.id)) m.set(d.id, d);
       emit();
@@ -151,6 +152,7 @@ export function drop<K extends Kind>(k: K, id: string, qs = ''): Promise<unknown
   const prev = m.get(id);
   m.delete(id);
   emit();
+  if (k === 'exp' || k === 'grp' || k === 'log') calendarDirty();
   return serial(k + id, () => api('DELETE', `/api/${PATHS[k]}/${id}${qs}`)).catch((e) => {
     if (prev) m.set(id, prev);
     emit();
@@ -221,6 +223,35 @@ function toMap<K extends Kind>(k: K, list: unknown[]): Map<string, Docs[K]> {
   }));
 }
 
+/* ---------- calendar ---------- */
+export let cal: CalItem[] = [];
+let calT: ReturnType<typeof setTimeout> | undefined;
+export async function loadCalendar() {
+  try {
+    cal = await api<CalItem[]>('GET', `/api/calendar?today=${today()}`);
+    st.loaded.cal = true;
+    emit();
+  } catch {
+    /* keep what we had */
+  }
+}
+/** Grows, groups, log entries and tasks feed the calendar: refresh it shortly after they change. */
+function calendarDirty() {
+  clearTimeout(calT);
+  calT = setTimeout(loadCalendar, 400);
+}
+/** Due today or overdue, and not done: the number on the Calendar tab. */
+export const dueNow = () => cal.filter((i) => !i.done && (i.overdue || i.date <= today())).length;
+
+export async function saveTask(id: string, body: { title: string; dueOn: string; experimentId: string | null; notes: string; done: boolean }) {
+  await serial('task' + id, () => api('PUT', `/api/tasks/${id}`, JSON.stringify(body), { 'Content-Type': 'application/json' }));
+  await loadCalendar();
+}
+export async function deleteTask(id: string) {
+  await serial('task' + id, () => api('DELETE', `/api/tasks/${id}`));
+  await loadCalendar();
+}
+
 export async function loadAll() {
   try {
     S.exp = toMap('exp', await api('GET', '/api/experiments'));
@@ -273,11 +304,11 @@ export const loadLots = () => loadKind('lot', '/api/seed-lots');
 export const loadInv = () => loadKind('inv', '/api/plants');
 export const loadStock = () => loadKind('stock', '/api/stock');
 
-export type View = 'exps' | 'seeds' | 'plants' | 'stock' | 'tree';
+export type View = 'exps' | 'seeds' | 'plants' | 'stock' | 'tree' | 'cal';
 export function viewOf(hash: string): View {
   const h = hash.slice(1);
   if (h.startsWith('tree-')) return 'tree';
-  return h === 'seeds' ? 'seeds' : h === 'plants' ? 'plants' : h === 'inventory' ? 'stock' : 'exps';
+  return h === 'seeds' ? 'seeds' : h === 'plants' ? 'plants' : h === 'inventory' ? 'stock' : h === 'calendar' ? 'cal' : 'exps';
 }
 
 /** Starts whatever load the current page still needs. Safe to call on every render. */
@@ -337,6 +368,7 @@ export type Dialog =
   | { type: 'lot'; id?: string | null }
   | { type: 'stock'; id?: string | null }
   | { type: 'tostock'; groupId: string }
+  | { type: 'task'; id?: string | null; date?: string; experimentId?: string | null }
   | { type: 'export' }
   | { type: 'photo'; id: string };
 
@@ -459,7 +491,10 @@ export function start() {
     st.everLive = true;
     emit();
     if (again || !st.loaded.exp) loadAll();
-    if (again) loadSession();
+    if (again) {
+      loadSession();
+      loadCalendar();
+    }
     if (again) {
       st.loadFail.lot = st.loadFail.inv = st.loadFail.stock = false;
       st.expFail = null;
@@ -484,6 +519,8 @@ export function start() {
     // groups move seed stock and rename sowing history; plants, groups and experiments show in the plant list
     if (m.entity === 'seedlot' || m.entity === 'group' || m.entity === 'experiment') pendingLots = true;
     if (m.entity === 'plant' || m.entity === 'group' || m.entity === 'experiment') pendingInv = true;
+    if (m.entity === 'experiment' || m.entity === 'group' || m.entity === 'observation' || m.entity === 'task') calendarDirty();
+    if (m.entity === 'task') return;
     if (m.entity === 'stock') {
       pendingStock = true;
       return schedule();
@@ -508,4 +545,7 @@ export function start() {
   }
   loadSession();
   loadAll();
+  loadCalendar();
+  // the calendar's "today" moves on at midnight, and the weekly reminders with it
+  setInterval(loadCalendar, 30 * 60 * 1000);
 }

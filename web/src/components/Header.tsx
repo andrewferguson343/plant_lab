@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { openDialog, signIn, st, type View } from '../lib/store';
+import { dueNow, openDialog, signIn, st, type View } from '../lib/store';
 
 function syncState() {
   if (st.inflight) return { text: 'Saving', color: '#f0c64a' };
@@ -10,7 +10,8 @@ function syncState() {
 
 export function Header({ view, cur }: { view: View; cur: string | null }) {
   const sync = syncState();
-  const nav: [string, View, string][] = [['#', 'exps', 'Grows'], ['#inventory', 'stock', 'Inventory'], ['#plants', 'plants', 'Plants'], ['#seeds', 'seeds', 'Seeds']];
+  const nav: [string, View, string][] = [['#', 'exps', 'Grows'], ['#calendar', 'cal', 'Calendar'], ['#inventory', 'stock', 'Inventory'], ['#plants', 'plants', 'Plants'], ['#seeds', 'seeds', 'Seeds']];
+  const due = st.canEdit ? dueNow() : 0;
   return (
     <header className="top">
       <a className="brand" href="#" aria-label="Seed & Flask: all grows">
@@ -29,6 +30,7 @@ export function Header({ view, cur }: { view: View; cur: string | null }) {
         {nav.map(([href, v, label]) => (
           <a key={v} href={href} aria-current={view === v ? 'page' : undefined}>
             {label}
+            {v === 'cal' && due > 0 && <span className="badge" aria-label={`${due} due`}>{due}</span>}
           </a>
         ))}
       </nav>

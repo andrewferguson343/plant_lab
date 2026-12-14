@@ -224,3 +224,21 @@ dialog footer .danger{margin-right:auto}
 .small-link{align-self:center;font-size:14px;color:var(--mut);font-weight:600}
 .status.poor{color:var(--warn);border-color:var(--warn)}
 input.sci{font-style:italic}
+
+/* calendar */
+.nav .badge{display:inline-block;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:#ff8a80;color:#2b0a08;font-size:12px;font-weight:700;line-height:20px;text-align:center}
+.due{margin-top:8px;color:var(--leaf);font-weight:600}
+.due a{color:inherit}
+.agenda{display:grid;gap:22px}
+.day h2{font-size:20px;margin-bottom:8px}
+.day h2 .mut{font-family:var(--sans);font-size:14px;font-weight:500}
+.day ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.day.overdue h2{color:var(--warn)}
+.citem{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:10px;padding:10px 14px}
+.citem input[type=checkbox]{width:22px;height:22px;min-height:0;margin-top:2px;flex:none}
+.citem.done .ctitle{text-decoration:line-through;color:var(--mut)}
+.ctag{flex:none;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#0a2117;border-radius:6px;padding:2px 7px;margin-top:2px}
+.cbody{display:grid;gap:2px}
+.cbody small{color:var(--mut);font-size:13px}
+.cbody small a{color:inherit;font-weight:600}
+.citem button.ctitle{padding:0;min-height:0;font-weight:700;color:var(--ink);text-align:start;font-size:16px}

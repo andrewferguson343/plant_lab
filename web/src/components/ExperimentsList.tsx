@@ -1,7 +1,7 @@
-import { openDialog, S, st } from '../lib/store';
+import { cal, openDialog, S, st } from '../lib/store';
 import { dayInfo, lastActivity, loggedInfo, parentName, replatesOf, SORDER, STATUS } from '../lib/selectors';
 import type { Exp } from '../lib/types';
-import { fd, matches, plural } from '../lib/util';
+import { fd, matches, plural, today } from '../lib/util';
 import { Figs, SortTh, Tabs, useViewState } from './ui';
 
 const SORTS: Record<string, (a: Exp, b: Exp) => number> = {
@@ -21,6 +21,7 @@ export function ExperimentsList() {
   const all = every.filter((e) => !e.archivedAt), archived = every.filter((e) => e.archivedAt);
   const n: Record<string, number> = { all: all.length, active: 0, planning: 0, done: 0, archived: archived.length };
   for (const e of all) n[e.status] = (n[e.status] || 0) + 1;
+  const logsDue = cal.filter((i) => i.kind === 'log' && (i.overdue || i.date <= today())).length;
   const sub = ([[n.active, 'running'], [n.planning, 'planning'], [n.done, 'finished'], [n.archived, 'archived']] as [number, string][])
     .filter((x) => x[0]).map((x) => x.join(' ')).join(' · ');
 
@@ -47,6 +48,11 @@ export function ExperimentsList() {
             <div>
               <h1>Grows</h1>
               <p className="mut" style={{ marginTop: 10 }}>{sub}</p>
+              {st.canEdit && logsDue > 0 && (
+                <p className="due">
+                  {logsDue === 1 ? '1 grow is' : `${logsDue} grows are`} due a weekly log entry. <a href="#calendar">See the calendar</a>
+                </p>
+              )}
             </div>
             {st.canEdit && <button className="pri" onClick={() => openDialog({ type: 'exp' })}>New grow</button>}
           </div>

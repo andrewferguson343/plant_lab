@@ -210,3 +210,18 @@ export interface Stock {
   createdAt: number;
   updatedAt: number;
 }
+
+/** One thing on the calendar: a planned task, a weekly log reminder, or a date the lab already knows. */
+export interface CalItem {
+  key: string;
+  date: string;
+  kind: 'task' | 'log' | 'grow-start' | 'grow-end' | 'sow' | 'strat-start' | 'strat-end';
+  title: string;
+  sub: string | null;
+  experimentId: string | null;
+  /** The task's id, for kind task. */
+  id: string | null;
+  notes: string | null;
+  done: boolean;
+  overdue: boolean;
+}

@@ -15,6 +15,9 @@ Three sections:
   lot it sowed from, and for lots counted in seeds, stock on hand goes down by itself. The sowing
   history is a ledger (`seed_use`) keyed by group, so re-saving a group never double-counts, and it
   outlives deleted groups and experiments. Editing "on hand" is a recount.
+- **Calendar** (`#calendar`): a day-by-day agenda of tasks you plan, dates from your grows (starts, ends,
+  sowings, cuttings, stratification) and a reminder to log every running grow at least weekly. The
+  menu shows how many items are due.
 - **Inventory** (`#inventory`): plants kept by count, one line per species and variety, each with a dated
   history (from a grow, bought, sold, died, gave away, recount). A plant group's survivors move in with
   **Move to inventory**; one move per group, so moving again edits it instead of counting twice.
@@ -126,6 +129,8 @@ All writes are idempotent upserts keyed by client-generated UUIDs and need an `X
 | PUT / DELETE | `/api/stock-moves/{id}` | a change to a line: `kind` bought, sold, died, gave-away, recount (`amount` is the new total) or other |
 | PUT / DELETE | `/api/groups/{id}/stock` | moves a group's plants into the line for a species and variety (made if missing) |
 | GET | `/api/lineage/{type}/{id}` | family tree: provenance and descendants of a `lot`, `grp`, `plant`, `stock` line or `exp` |
+| GET | `/api/calendar?today=&days=` | tasks, weekly log reminders for running grows, and grow, sowing and stratification dates; overdue first |
+| PUT / DELETE | `/api/tasks/{id}` | a planned task: `title`, `dueOn`, optional `experimentId`, `notes`, `done` |
 | GET | `/api/suggestions` | quick picks for free-text fields (common and scientific names, varieties, media, locations, …) from everything entered so far, plus common → scientific name pairs |
 | GET | `/api/session` | `canEdit`, and `canSignIn` when the lab is public to read and has a password |
 | GET | `/api/sign-in` | always asks for the password, so the browser prompts and then sends it for all of `/api/` |

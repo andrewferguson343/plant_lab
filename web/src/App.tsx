@@ -4,6 +4,7 @@ import { ExperimentsList } from './components/ExperimentsList';
 import { ExperimentView } from './components/ExperimentView';
 import { Header } from './components/Header';
 import { InventoryView } from './components/InventoryView';
+import { CalendarView } from './components/CalendarView';
 import { parseTree, TreeView } from './components/TreeView';
 import { PlantsView } from './components/PlantsView';
 import { SeedsView } from './components/SeedsView';
@@ -15,6 +16,7 @@ import { LotDialog } from './dialogs/LotDialog';
 import { ConfirmDialog, ExportDialog, PhotoDialog, ToastBar } from './dialogs/Misc';
 import { PlantDialog } from './dialogs/PlantDialog';
 import { StockDialog } from './dialogs/StockDialog';
+import { TaskDialog } from './dialogs/TaskDialog';
 import { ToStockDialog } from './dialogs/ToStockDialog';
 import { curId, ensureLoaded, S, st, ui, useStore, viewOf } from './lib/store';
 
@@ -25,6 +27,7 @@ function Page({ view, cur }: { view: ReturnType<typeof viewOf>; cur: string | nu
     if (st.loaded.lot) return <SeedsView />;
     return <Gate msg={st.loadFail.lot ? "Couldn't load the seed inventory. It will retry when the connection is back." : 'Opening seed inventory…'} />;
   }
+  if (view === 'cal') return st.loaded.cal ? <CalendarView /> : <Gate msg="Opening the calendar…" />;
   if (view === 'tree') {
     const t = parseTree(location.hash);
     return t ? <TreeView key={location.hash} type={t.type} id={t.id} /> : <Gate msg="That family tree link isn't valid." />;
@@ -60,6 +63,7 @@ function ActiveDialog() {
     case 'plant': return <PlantDialog key={key} d={d} />;
     case 'lot': return <LotDialog key={key} d={d} />;
     case 'stock': return <StockDialog key={key} d={d} />;
+    case 'task': return <TaskDialog key={key} d={d} />;
     case 'tostock': return <ToStockDialog key={key} d={d} />;
     case 'export': return <ExportDialog key={key} d={d} />;
     case 'photo': return <PhotoDialog key={key} d={d} />;

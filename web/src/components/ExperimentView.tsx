@@ -72,6 +72,7 @@ export function ExperimentView({ id }: { id: string }) {
                 <button onClick={() => openDialog({ type: 'grp' })}>Add group</button>
                 {e.flasked && <button onClick={() => openDialog({ type: 'exp', parentId: e.id })}>Replate</button>}
                 <button className="ghost" onClick={() => openDialog({ type: 'exp', id: e.id })}>Edit grow</button>
+                <button className="ghost" onClick={() => openDialog({ type: 'task', experimentId: e.id })}>Add task</button>
                 <button className="ghost" onClick={() => setArchived(e, true)}>Archive</button>
               </div>
             )}
