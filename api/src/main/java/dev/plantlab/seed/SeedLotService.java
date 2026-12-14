@@ -157,6 +157,13 @@ public class SeedLotService {
 			.param("archived", in.archived())
 			.param("notes", Rows.text(in.notes()), Types.VARCHAR)
 			.update();
+		// Groups sown from the lot carry its names.
+		jdbc.sql("""
+				UPDATE treatment_group g SET species = l.species, scientific_name = l.scientific_name, variety = l.variety
+				FROM seed_lot l
+				WHERE l.id = :id AND g.seed_lot_id = l.id AND g.propagation = 'seed'
+				  AND (g.species, g.scientific_name, g.variety) IS DISTINCT FROM (l.species, l.scientific_name, l.variety)
+				""").param("id", id).update();
 		events.publishEvent(ChangeEvent.upsert("seedlot", id, null, source));
 		return find(id).orElseThrow();
 	}

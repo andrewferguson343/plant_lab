@@ -109,12 +109,12 @@ export function Gate({ msg }: { msg: string }) {
   );
 }
 
-/** Options for a seed-lot picker: active lots, plus the current one even if archived or gone. */
-export function LotOptions({ current, label }: { current: string | null; label?: string }) {
+/** Options for a seed-lot picker: active lots, plus the current one even if archived or gone. required: no "none" choice. */
+export function LotOptions({ current, label, required }: { current: string | null; label?: string; required?: boolean }) {
   const ls = [...S.lot.values()].filter((l) => !l.archived || l.id === current).sort((a, b) => lotName(a).localeCompare(lotName(b)));
   return (
     <>
-      <option value="">Not from inventory</option>
+      {required ? <option value="" disabled>Pick a seed lot</option> : <option value="">Not from inventory</option>}
       {ls.map((l) => (
         <option key={l.id} value={l.id}>
           {`${lotName(l)}${l.code ? ` (lot ${l.code})` : ''} · ${fmtQty(l.onHand, l.unit)} left`}

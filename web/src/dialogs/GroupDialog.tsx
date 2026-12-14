@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { deleteGrp, parIn } from '../lib/actions';
 import { errText } from '../lib/api';
 import {
-  closeDialog, convertShown, curId, sciFor, fromC, loadInv, loadLots, loadPicks, picks, put, S, setUnit, st, toast, toC, unit, type Dialog,
+  closeDialog, convertShown, curId, fromC, loadInv, loadLots, loadPicks, picks, put, S, setUnit, st, toast, toC, unit, type Dialog,
 } from '../lib/store';
 import { fmtQty, grpsOf, lotName, parLabel, pickLabel } from '../lib/selectors';
 import type { Grp } from '../lib/types';
@@ -35,8 +35,6 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
       control: !!g.control,
       lot: g.lot || '',
       species: prev ? prev.species : g.species || '',
-      sci: prev ? prev.sci : g.sci || '',
-      sciAuto: false,
       variety: prev ? prev.variety : g.variety || '',
       p1: parLabel(g.p1 ?? null),
       p2: parLabel(g.p2 ?? null),
@@ -53,11 +51,6 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
     };
   });
   const set = (p: Partial<typeof f>) => setF((o) => ({ ...o, ...p }));
-  // A common name used before fills in its scientific name, unless you typed one yourself.
-  const setCommon = (species: string) => {
-    const known = sciFor(species);
-    set(f.sciAuto || !f.sci.trim() ? { species, sci: known, sciAuto: !!known } : { species });
-  };
   const close = () => closeDialog(d);
   useEffect(() => {
     loadPicks(pickLabel);
@@ -68,9 +61,6 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
     const l = S.lot.get(id);
     const p: Partial<typeof f> = { lot: id };
     if (l) {
-      if (!f.species.trim()) p.species = l.species;
-      if (!f.sci.trim()) p.sci = l.sci;
-      if (!f.variety.trim()) p.variety = l.variety || l.source || '';
       if (!f.p1.trim() && l.p1) p.p1 = parLabel(l.p1);
       if (!f.p2.trim() && l.p2) p.p2 = parLabel(l.p2);
       if (f.method === 'none' && l.strat.method !== 'none') {
@@ -96,7 +86,7 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
 
   const lot = S.lot.get(f.lot);
   let hint = '', over = false;
-  if (!lot) hint = S.lot.size ? '' : 'Add packets under Seeds to pick them here; sowing then takes them off your stock.';
+  if (!lot) hint = [...S.lot.values()].some((l) => !l.archived) ? '' : 'No seed in inventory yet. Add the seed under Seeds first.';
   else if (lot.unit !== 'seeds') hint = `This lot is counted in ${lot.unit}, so update its stock under Seeds after sowing.`;
   else {
     const avail = lot.onHand + (edit?.lot === lot.id ? edit.sown || 0 : 0), left = avail - (num(f.sown) || 0);
@@ -113,10 +103,14 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
   const submit = (ev: FormEvent) => {
     ev.preventDefault();
     const lotDoc = cut ? undefined : S.lot.get(f.lot);
+    if (!cut && !lotDoc) return toast('Pick the seed lot this group is sown from.');
+    if (!cut && over) return toast("That's more seeds than the lot has.");
     const doc: Grp = {
       ...(edit ?? { stock: null }),
       id: edit?.id || uid(), exp: edit?.exp || cur, name: f.name.trim(), color: f.color, control: f.control,
-      species: f.species.trim(), sci: f.sci.trim(), variety: f.variety.trim(), medium: f.medium.trim(),
+      // a seed group takes its names from its seed lot
+      species: lotDoc ? lotDoc.species : f.species.trim(), sci: lotDoc ? lotDoc.sci : '', variety: lotDoc ? lotDoc.variety : f.variety.trim(),
+      medium: f.medium.trim(),
       strat: { method: f.method, start: f.sStart || null, days: num(f.sDays), temp: toC(num(f.sTemp)) },
       pre: f.pre.trim(), sow: f.sow || null, sown: num(f.sown), loc: f.loc.trim(), notes: f.notes.trim(),
       p1: parIn(f.p1, edit?.p1 ?? null, lotDoc?.p1 ?? null), p2: parIn(f.p2, edit?.p2 ?? null, lotDoc?.p2 ?? null),
@@ -168,18 +162,26 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
         ) : (
           <>
             <label>Seed lot from inventory
-              <select value={f.lot} onChange={(ev) => pickLot(ev.target.value)}>
-                <LotOptions current={f.lot || null} label={edit?.lotLabel} />
+              <select required value={f.lot} onChange={(ev) => pickLot(ev.target.value)}>
+                <LotOptions required current={f.lot || null} label={edit?.lotLabel} />
               </select>
             </label>
-            <p className={`hint${over ? ' stale' : ''}`} style={{ marginTop: -6 }}>{hint}</p>
+            {lot && (
+              <p className="sp" style={{ marginTop: -6 }}>
+                {[lot.species, lot.variety].filter(Boolean).join(' · ')}{lot.sci && <> · <i>{lot.sci}</i></>}
+              </p>
+            )}
+            <p className={`hint${over ? ' stale' : ''}`} style={{ marginTop: -6 }}>
+              {hint}{!lot && hint && <> <a href="#seeds">Go to Seeds</a></>}
+            </p>
           </>
         )}
-        <div className="two">
-          <label>Common name<input list="sug-species" autoComplete="off" value={f.species} onChange={(ev) => setCommon(ev.target.value)} /></label>
-          <label>Scientific name<input className="sci" list="sug-sci" autoComplete="off" value={f.sci} onChange={(ev) => set({ sci: ev.target.value, sciAuto: false })} /></label>
-        </div>
-        <label>Variety or seed source<input list="sug-variety" autoComplete="off" value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
+        {cut && (
+          <div className="two">
+            <label>Common name<input list="sug-species" autoComplete="off" value={f.species} onChange={(ev) => set({ species: ev.target.value })} /></label>
+            <label>Variety<input list="sug-variety" autoComplete="off" value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
+          </div>
+        )}
         {!cut && <fieldset>
           <legend>Parents, for a hybrid seed lot</legend>
           <div className="two">

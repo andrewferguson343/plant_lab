@@ -113,11 +113,13 @@ public class GroupService {
 			.single()) {
 			throw ApiException.unprocessable("A plant in this group can't be its mother");
 		}
-		if (in.seedLotId() != null && !jdbc.sql("SELECT EXISTS (SELECT 1 FROM seed_lot WHERE id = :id)")
-			.param("id", in.seedLotId())
-			.query(Boolean.class)
-			.single()) {
-			throw ApiException.unprocessable("Seed lot " + in.seedLotId() + " does not exist");
+		// A seed group is sown from a lot in the seed inventory, and takes its names from it.
+		String species = Rows.text(in.species()), scientific = Rows.text(in.scientificName()), variety = Rows.text(in.variety());
+		if (!cuttings) {
+			SeedSource lot = requireSeedSource(id, in);
+			species = lot.species();
+			scientific = lot.scientific();
+			variety = lot.variety();
 		}
 		UUID previousLot = jdbc.sql("SELECT seed_lot_id FROM seed_use WHERE group_id = :id")
 			.param("id", id)
@@ -149,9 +151,9 @@ public class GroupService {
 			.param("name", in.name().strip())
 			.param("control", in.control())
 			.param("color", in.color())
-			.param("species", Rows.text(in.species()), Types.VARCHAR)
-			.param("scientific", Rows.text(in.scientificName()), Types.VARCHAR)
-			.param("variety", Rows.text(in.variety()), Types.VARCHAR)
+			.param("species", species, Types.VARCHAR)
+			.param("scientific", scientific, Types.VARCHAR)
+			.param("variety", variety, Types.VARCHAR)
 			.param("medium", Rows.text(in.medium()), Types.VARCHAR)
 			.param("stratMethod", s.method())
 			.param("stratStart", s.startDate(), Types.DATE)
@@ -184,6 +186,48 @@ public class GroupService {
 			events.publishEvent(ChangeEvent.upsert("plant", mother.plantId(), null, source));
 		}
 		return find(id).orElseThrow();
+	}
+
+	private record SeedSource(String species, String scientific, String variety) {
+	}
+
+	/**
+	 * The seed lot a seed group sows from: required, not archived (unless the group already used it), and,
+	 * for lots counted in seeds, holding at least as many as are sown (this group's earlier sowing counts back).
+	 */
+	private SeedSource requireSeedSource(UUID groupId, GroupInput in) {
+		if (in.seedLotId() == null) {
+			throw ApiException.unprocessable("Pick the seed lot this group is sown from. Add the seed under Seeds first.");
+		}
+		record Lot(String species, String scientific, String variety, String unit, boolean archived, double onHand) {
+		}
+		Lot lot = jdbc.sql("""
+				SELECT l.species, l.scientific_name, l.variety, l.unit, l.archived,
+				       l.quantity - coalesce((SELECT sum(seeds) FROM seed_use u WHERE u.seed_lot_id = l.id), 0) AS on_hand
+				FROM seed_lot l WHERE l.id = :id
+				""")
+			.param("id", in.seedLotId())
+			.query((rs, n) -> new Lot(rs.getString("species"), rs.getString("scientific_name"), rs.getString("variety"),
+					rs.getString("unit"), rs.getBoolean("archived"), rs.getDouble("on_hand")))
+			.optional()
+			.orElseThrow(() -> ApiException.unprocessable("Seed lot " + in.seedLotId() + " does not exist"));
+		record Use(UUID lot, int seeds) {
+		}
+		Optional<Use> before = jdbc.sql("SELECT seed_lot_id, seeds FROM seed_use WHERE group_id = :g")
+			.param("g", groupId)
+			.query((rs, n) -> new Use(Rows.uuid(rs, "seed_lot_id"), rs.getInt("seeds")))
+			.optional();
+		boolean sameLot = before.map(u -> u.lot().equals(in.seedLotId())).orElse(false);
+		if (lot.archived() && !sameLot) {
+			throw ApiException.unprocessable("That seed lot is archived. Unarchive it under Seeds to sow from it.");
+		}
+		if ("seeds".equals(lot.unit()) && in.seedsSown() != null) {
+			double available = lot.onHand() + (sameLot ? before.get().seeds() : 0);
+			if (in.seedsSown() > available) {
+				throw ApiException.unprocessable("That's more seeds than the lot has (" + (long) available + " left)");
+			}
+		}
+		return new SeedSource(lot.species(), lot.scientific(), lot.variety());
 	}
 
 	/**

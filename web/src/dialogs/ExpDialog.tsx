@@ -1,15 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { deleteExp, parIn } from '../lib/actions';
 import { errText } from '../lib/api';
-import { closeDialog, loadPicks, picks, put, S, toast, type Dialog } from '../lib/store';
-import { descendantsOf, parentName, pickLabel, replatesOf } from '../lib/selectors';
+import { closeDialog, loadLots, loadPicks, picks, put, S, st, toast, type Dialog } from '../lib/store';
+import { descendantsOf, fmtQty, lotName, parentName, pickLabel, replatesOf } from '../lib/selectors';
 import type { Exp, ExpStatus, Grp } from '../lib/types';
 import { num, plural, stamp, today, uid } from '../lib/util';
-import { Modal, MotherPicks } from '../components/ui';
+import { LotOptions, Modal, MotherPicks } from '../components/ui';
 
 /**
- * New grow, edit, a new replate of a flasked grow (parentId), or a new grow of cuttings from a mother plant
- * (cuttingsFrom, or ticked in the form), which also creates its group of cuttings.
+ * New grow, edit, or a new replate of a flasked grow (parentId). A new grow that isn't a replate has to start
+ * from something: seed from the seed inventory, or cuttings from a mother plant (cuttingsFrom preselects one).
+ * Its first plant group is created with it.
  */
 export function ExpDialog({ d }: { d: Extract<Dialog, { type: 'exp' }> }) {
   const edit = d.id ? S.exp.get(d.id) ?? null : null;
@@ -17,7 +18,10 @@ export function ExpDialog({ d }: { d: Extract<Dialog, { type: 'exp' }> }) {
   const e: Partial<Exp> = edit || {};
   const mom = d.cuttingsFrom ? S.inv.get(d.cuttingsFrom) ?? S.plant.get(d.cuttingsFrom) ?? null : null;
   const [f, setF] = useState({
-    cut: !!mom,
+    from: (mom ? 'cutting' : 'seed') as 'seed' | 'cutting',
+    lot: '',
+    seeds: '',
+    sowOn: today(),
     mother: mom ? pickLabel(mom) : '',
     cutCount: '',
     cutOn: today(),
@@ -34,10 +38,18 @@ export function ExpDialog({ d }: { d: Extract<Dialog, { type: 'exp' }> }) {
   const set = (p: Partial<typeof f>) => setF((o) => ({ ...o, ...p }));
   const close = () => closeDialog(d);
   const [busy, setBusy] = useState(false);
-  const canCut = !edit && !par;
+  const isNew = !edit && !par;
   useEffect(() => {
-    if (canCut) loadPicks(pickLabel);
+    if (isNew) {
+      loadPicks(pickLabel);
+      loadLots();
+    }
   }, []);
+  // a new grow starts from seed or cuttings, unless it's a replate of a flask
+  const needsStart = isNew && !f.parent;
+  const lot = f.lot ? S.lot.get(f.lot) : undefined;
+  const haveSeed = [...S.lot.values()].some((l) => !l.archived);
+  const overSown = !!lot && lot.unit === 'seeds' && (num(f.seeds) || 0) > lot.onHand;
 
   // a parent must be flasked, and can't be this experiment or one of its own replates
   const bad = edit ? descendantsOf(edit.id).add(edit.id) : new Set<string>();
@@ -48,7 +60,7 @@ export function ExpDialog({ d }: { d: Extract<Dialog, { type: 'exp' }> }) {
 
   const submit = async (ev: FormEvent) => {
     ev.preventDefault();
-    if (canCut && f.cut) return submitCuttings();
+    if (needsStart) return submitWithGroup();
     const id = edit?.id || uid();
     const doc: Exp = {
       ...(edit || { sum: {}, parentName: '', archivedAt: null }),
@@ -62,27 +74,42 @@ export function ExpDialog({ d }: { d: Extract<Dialog, { type: 'exp' }> }) {
     if (!edit) location.hash = 'e-' + id;
   };
 
-  /** The grow and its group of cuttings, saved in order so the group never arrives before its grow. */
-  const submitCuttings = async () => {
-    const momPar = mom ? { plant: mom.id, name: mom.tag, tag: mom.tag, exp: mom.exp } : null;
-    const mother = parIn(f.mother, momPar);
-    if (!mother) return toast('Pick or type the mother plant.');
-    const m = mother.plant ? (mom?.id === mother.plant ? mom : picks.get(f.mother.trim())) : undefined;
+  /** The grow and its first group, saved in order so the group never arrives before its grow. */
+  const submitWithGroup = async () => {
     const id = uid(), now = stamp();
+    const blank = {
+      id: uid(), exp: id, control: false, color: 0, medium: '', strat: { method: 'none', start: null, days: null, temp: null },
+      pre: '', loc: '', notes: '', p1: null, p2: null, stock: null, createdAt: now, updatedAt: now,
+    };
+    let group: Grp;
+    if (f.from === 'seed') {
+      if (!lot) return toast('Pick the seed lot to sow from. Add the seed under Seeds first.');
+      if (overSown) return toast("That's more seeds than the lot has.");
+      group = {
+        ...blank, name: lot.species, species: lot.species, sci: lot.sci, variety: lot.variety, sow: f.sowOn || null, sown: num(f.seeds),
+        p1: lot.p1, p2: lot.p2, lot: lot.id, lotLabel: lotName(lot), prop: 'seed', mother: null,
+        strat: { method: lot.strat.method, start: null, days: lot.strat.days, temp: lot.strat.temp },
+      };
+    } else {
+      const momPar = mom ? { plant: mom.id, name: mom.tag, tag: mom.tag, exp: mom.exp } : null;
+      const mother = parIn(f.mother, momPar);
+      if (!mother) return toast('Pick or type the mother plant.');
+      const m = mother.plant ? (mom?.id === mother.plant ? mom : picks.get(f.mother.trim())) : undefined;
+      group = {
+        ...blank, name: 'Cuttings', species: m ? m.species || m.grpSpecies : '', sci: '',
+        variety: m ? m.variety || (m.species ? '' : m.grpVariety) : '', sow: f.cutOn || null, sown: num(f.cutCount),
+        lot: null, lotLabel: '', prop: 'cutting', mother,
+      };
+    }
     const grow: Exp = {
       id, name: f.name.trim(), hyp: f.hyp.trim(), status: f.status, start: f.start || null, end: f.end || null, notes: f.notes.trim(),
       flasked: false, flaskedOn: null, parent: null, parentName: '', archivedAt: null, sum: {}, createdAt: now, updatedAt: now,
-    };
-    const group: Grp = {
-      id: uid(), exp: id, name: 'Cuttings', control: false, color: 0,
-      species: m ? m.species || m.grpSpecies : '', sci: '', variety: m ? m.variety || (m.species ? '' : m.grpVariety) : '', medium: '',
-      strat: { method: 'none', start: null, days: null, temp: null }, pre: '', sow: f.cutOn || null, sown: num(f.cutCount), loc: '', notes: '',
-      p1: null, p2: null, lot: null, lotLabel: '', prop: 'cutting', mother, stock: null, createdAt: now, updatedAt: now,
     };
     setBusy(true);
     try {
       await put('exp', grow);
       await put('grp', group);
+      if (st.loaded.lot) loadLots(); // the seed it took
     } catch (err) {
       toast(errText(err));
       setBusy(false);
@@ -127,14 +154,43 @@ export function ExpDialog({ d }: { d: Extract<Dialog, { type: 'exp' }> }) {
         </div>
         {nr > 0 && <p className="hint">Has {plural(nr, 'replate')}, so it stays flasked.</p>}
         <label>Notes<textarea rows={3} value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} /></label>
-        {canCut && (
+        {needsStart && (
           <fieldset>
-            <legend>
-              <label className="chk" style={{ fontSize: 14 }}>
-                <input type="checkbox" checked={f.cut} onChange={(ev) => set({ cut: ev.target.checked })} /> Start with cuttings from a mother plant
-              </label>
-            </legend>
-            {f.cut && (
+            <legend>Start with</legend>
+            <div className="row">
+              <label className="chk"><input type="radio" name="from" checked={f.from === 'seed'} onChange={() => set({ from: 'seed' })} /> Seed from inventory</label>
+              <label className="chk"><input type="radio" name="from" checked={f.from === 'cutting'} onChange={() => set({ from: 'cutting' })} /> Cuttings from a mother plant</label>
+            </div>
+            {f.from === 'seed' ? (
+              haveSeed || lot ? (
+                <>
+                  <label>Seed lot
+                    <select required value={f.lot} onChange={(ev) => {
+                      const l = S.lot.get(ev.target.value);
+                      set({ lot: ev.target.value, ...(l && !f.name.trim() ? { name: l.species } : {}) });
+                    }}>
+                      <LotOptions required current={f.lot || null} />
+                    </select>
+                  </label>
+                  {lot && (
+                    <p className="sp" style={{ marginTop: -6 }}>
+                      {[lot.species, lot.variety].filter(Boolean).join(' · ')}{lot.sci && <> · <i>{lot.sci}</i></>}
+                    </p>
+                  )}
+                  <div className="two">
+                    <label>Seeds sown<input type="number" min={0} inputMode="numeric" value={f.seeds} onChange={(ev) => set({ seeds: ev.target.value })} /></label>
+                    <label>Sown on<input type="date" value={f.sowOn} onChange={(ev) => set({ sowOn: ev.target.value })} /></label>
+                  </div>
+                  {lot && lot.unit === 'seeds' && (
+                    <p className={`hint${overSown ? ' stale' : ''}`}>
+                      {overSown ? `That's more than the lot has (${fmtQty(lot.onHand, 'seeds')}).` : `${fmtQty(lot.onHand - (num(f.seeds) || 0), 'seeds')} left in the lot after sowing.`}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="hint stale">No seed in inventory yet. Add the seed under <a href="#seeds">Seeds</a> first, then start the grow.</p>
+              )
+            ) : (
               <>
                 <label>Mother plant<input required list="motherPicks" autoComplete="off" value={f.mother} onChange={(ev) => set({ mother: ev.target.value })} /></label>
                 <MotherPicks />
@@ -142,15 +198,15 @@ export function ExpDialog({ d }: { d: Extract<Dialog, { type: 'exp' }> }) {
                   <label>Cuttings taken<input type="number" min={0} inputMode="numeric" value={f.cutCount} onChange={(ev) => set({ cutCount: ev.target.value })} /></label>
                   <label>Taken on<input type="date" value={f.cutOn} onChange={(ev) => set({ cutOn: ev.target.value })} /></label>
                 </div>
-                <p className="hint">Creates the grow with a group of cuttings linked to the mother. Add more groups later, for example to compare rooting treatments.</p>
               </>
             )}
+            <p className="hint">Creates the grow with this as its first plant group. Add more groups later, for example to compare treatments.</p>
           </fieldset>
         )}
         <footer>
           {edit && <button type="button" className="ghost danger" onClick={() => { close(); deleteExp(edit); }}>Delete grow</button>}
           <button type="button" onClick={close}>Cancel</button>
-          <button className="pri" type="submit" disabled={busy}>Save</button>
+          <button className="pri" type="submit" disabled={busy || (needsStart && f.from === 'seed' && !haveSeed && !lot)}>Save</button>
         </footer>
       </form>
     </Modal>
