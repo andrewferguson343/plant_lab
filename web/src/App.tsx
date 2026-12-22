@@ -17,6 +17,7 @@ import { LotDialog } from './dialogs/LotDialog';
 import { ConfirmDialog, ExportDialog, PhotoDialog, ToastBar } from './dialogs/Misc';
 import { PlantDialog } from './dialogs/PlantDialog';
 import { StockDialog } from './dialogs/StockDialog';
+import { AccountDialog } from './dialogs/AccountDialog';
 import { TaskDialog } from './dialogs/TaskDialog';
 import { ToStockDialog } from './dialogs/ToStockDialog';
 import { curId, ensureLoaded, S, st, ui, useStore, viewOf } from './lib/store';
@@ -25,6 +26,8 @@ import { curId, ensureLoaded, S, st, ui, useStore, viewOf } from './lib/store';
 function Page({ view, cur }: { view: ReturnType<typeof viewOf>; cur: string | null }) {
   if (st.session === 'checking') return <Gate msg={st.sessionErr ? "Can't reach the Seed & Flask server. Retryingâ€¦" : 'Opening your labâ€¦'} />;
   if (st.session === 'out') return <SignIn />;
+  if (st.session === 'gone') return <Gate msg="This lab isn't shared, or the link is wrong." />;
+  if (st.session === 'public' && (view === 'cal')) return <Gate msg="The calendar isn't shared." />;
   if (!st.loaded.exp) return <Gate msg={st.loadErr ? "Can't reach the Seed & Flask server. Retrying…" : 'Opening your lab…'} />;
   if (view === 'seeds') {
     if (st.loaded.lot) return <SeedsView />;
@@ -70,6 +73,7 @@ function ActiveDialog() {
     case 'tostock': return <ToStockDialog key={key} d={d} />;
     case 'export': return <ExportDialog key={key} d={d} />;
     case 'photo': return <PhotoDialog key={key} d={d} />;
+    case 'account': return <AccountDialog key={key} d={d} />;
   }
 }
 
@@ -84,7 +88,7 @@ export function App() {
   if (c && !confirmKeys.has(c)) confirmKeys.set(c, ++confirmKey);
   return (
     <>
-      {st.session === 'in' ? <Header view={view} cur={cur} /> : <header className="top"><Brand /></header>}
+      {st.session === 'in' || st.session === 'public' ? <Header view={view} cur={cur} /> : <header className="top"><Brand /></header>}
       <main>
         <Page view={view} cur={cur} />
       </main>

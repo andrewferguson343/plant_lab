@@ -18,6 +18,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import dev.plantlab.user.LabUserServices;
@@ -33,9 +34,20 @@ import dev.plantlab.user.MeResolver;
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig implements WebMvcConfigurer {
 
+	private final RateLimiter rateLimiter;
+
+	SecurityConfig(RateLimiter rateLimiter) {
+		this.rateLimiter = rateLimiter;
+	}
+
 	@Override
 	public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
 		resolvers.add(new MeResolver());
+	}
+
+	@Override
+	public void addInterceptors(InterceptorRegistry registry) {
+		registry.addInterceptor(rateLimiter).addPathPatterns("/api/**");
 	}
 
 	/** The providers with keys set, as OAuth2 client registrations. */
@@ -67,6 +79,8 @@ class SecurityConfig implements WebMvcConfigurer {
 			.authorizeHttpRequests(auth -> auth
 				// /api/dev/login only exists in the dev profile
 				.requestMatchers("/api/session", "/api/dev/login").permitAll()
+				// public labs, read-only; a lab that isn't public answers 404
+				.requestMatchers(HttpMethod.GET, "/api/u/**").permitAll()
 				.requestMatchers("/api/**").authenticated()
 				.anyRequest().permitAll())
 			.exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

@@ -335,3 +335,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:4
 .signin-opts{display:grid;gap:10px;width:min(320px,100%)}
 .top .menu button.acct{width:36px;min-height:36px;padding:0;border-radius:50%;border-color:#ffffff40;color:#f2f7ef}
 .top .menu ul{right:0;left:auto}
+.publab{font-weight:600;color:#c9dccf;font-size:15px}
+.top a.btn.yours{min-height:36px;padding:0 14px;color:#f2f7ef;border:1px solid #ffffff40}
+.linkin{display:flex;align-items:center;gap:4px}
+.linkin input{flex:1}
+fieldset.danger-zone legend{color:var(--warn)}
+.signin .hint a{color:inherit}
+@media(max-width:600px){.publab{display:none}}

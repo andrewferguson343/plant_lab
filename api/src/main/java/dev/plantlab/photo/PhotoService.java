@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PhotoService {
@@ -29,19 +30,30 @@ public class PhotoService {
 
 	private final PlantLabProperties.Photos settings;
 
+	private final long quotaBytes;
+
 	public PhotoService(JdbcClient jdbc, PlantLabProperties properties) {
 		this.jdbc = jdbc;
 		this.settings = properties.photos();
+		this.quotaBytes = properties.limits().photoBytesPerUser();
 	}
 
 	public long maxBytes() {
 		return settings.maxBytes();
 	}
 
+	/** Stores a photo, within the user's storage quota. */
+	@Transactional
 	public PhotoRef store(UUID owner, byte[] data) {
 		String type = ImageType.sniff(data)
 			.orElseThrow(() -> new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
 					"Only JPEG, PNG, WebP and GIF images are accepted"));
+		// one upload at a time per user, so two at once can't both squeeze under the quota
+		jdbc.sql("SELECT 1 FROM app_user WHERE id = :owner FOR UPDATE").param("owner", owner).query(Integer.class).optional();
+		if (usedBytes(owner) + data.length > quotaBytes) {
+			throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "Your photos are using all " + (quotaBytes >> 20)
+					+ " MB of your space. Delete some log entries with photos to make room.");
+		}
 		UUID id = UUID.randomUUID();
 		jdbc.sql("INSERT INTO photo (id, owner_id, content_type, size_bytes, data) VALUES (:id, :owner, :type, :size, :data)")
 			.param("id", id)
@@ -51,6 +63,18 @@ public class PhotoService {
 			.param("data", data)
 			.update();
 		return new PhotoRef(id, "/api/photos/" + id, data.length, type);
+	}
+
+	/** Bytes of photos this user keeps, attached or waiting for the sweeper. */
+	public long usedBytes(UUID owner) {
+		return jdbc.sql("SELECT coalesce(sum(size_bytes), 0) FROM photo WHERE owner_id = :owner")
+			.param("owner", owner)
+			.query(Long.class)
+			.single();
+	}
+
+	public long quotaBytes() {
+		return quotaBytes;
 	}
 
 	public Optional<StoredPhoto> find(UUID owner, UUID id) {

@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -28,6 +29,8 @@ import dev.plantlab.user.UserService;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+// tests make changes faster than people; LimitsTest turns this back down
+@TestPropertySource(properties = "plantlab.limits.writes-per-minute=1000000")
 public abstract class ApiTestBase {
 
 	@Autowired
@@ -67,6 +70,23 @@ public abstract class ApiTestBase {
 
 	protected ResultActions putJson(String path, String json) throws Exception {
 		return mvc.perform(as(put(path).header("X-Client", "test").contentType(MediaType.APPLICATION_JSON).content(json)));
+	}
+
+	/** A 2Ã—2 PNG, or {@code size}Ã—{@code size} of noise (which doesn't compress) for a bigger file. */
+	protected UUID uploadPhoto(int size) throws Exception {
+		var img = new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_RGB);
+		var rnd = new java.util.Random(size);
+		for (int x = 0; x < size; x++) {
+			for (int y = 0; y < size; y++) {
+				img.setRGB(x, y, rnd.nextInt());
+			}
+		}
+		var out = new java.io.ByteArrayOutputStream();
+		javax.imageio.ImageIO.write(img, "png", out);
+		String body = mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/photos")
+				.header("X-Client", "test").contentType("image/png").content(out.toByteArray())))
+			.andReturn().getResponse().getContentAsString();
+		return body.contains("\"id\"") ? UUID.fromString(com.jayway.jsonpath.JsonPath.read(body, "$.id")) : null;
 	}
 
 	protected ResultActions deleteJson(String path) throws Exception {

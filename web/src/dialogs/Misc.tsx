@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { closeDialog, curId, fromC, runUndo, S, ui, unit, type Dialog } from '../lib/store';
 import { aboutText, grpsOf, logsOf, parName, plantsOf, strat } from '../lib/selectors';
-import { toApi } from '../lib/api';
+import { photoUrl, toApi } from '../lib/api';
 import { dd, r1, today } from '../lib/util';
 import { Modal } from '../components/ui';
 
@@ -32,7 +32,7 @@ export function PhotoDialog({ d }: { d: Extract<Dialog, { type: 'photo' }> }) {
     <Modal id="dlgPhoto" onClose={close}>
       <div className="dbody">
         <button type="button" onClick={close}>Close</button>
-        <img src={`/api/photos/${encodeURIComponent(d.id)}`} alt="Grow photo" />
+        <img src={photoUrl(d.id)} alt="Grow photo" />
       </div>
     </Modal>
   );

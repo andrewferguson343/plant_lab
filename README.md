@@ -104,6 +104,12 @@ existed belongs to whoever first signs in with `PLANTLAB_OWNER_EMAIL` (verified 
 Accounts are never merged by email: Google and GitHub sign-ins with the same address are two labs.
 Sign-in needs HTTPS outside localhost (the providers insist), so put it behind a TLS reverse proxy.
 
+Because anyone can sign up, each user is limited: 1 GB of photos, 300 changes a minute and 200 photo
+uploads an hour (see `.env.example`). The rate limits are kept in memory, per instance. Users can make
+their lab public at `/u/<link name>` (read-only, without email or tasks), download all of it as JSON,
+and delete their account, which deletes their whole lab at once. The privacy policy is at `/privacy`;
+set `PLANTLAB_CONTACT_EMAIL` for its contact line, and give Google its URL when setting up sign-in.
+
 ## Backup and restore
 
 Everything, photos included, is in Postgres.
@@ -148,6 +154,12 @@ client-generated UUIDs and need an `X-Client` header (CSRF guard). Errors are RF
 | GET | `/api/session` | the signed-in `user` (or null), `canEdit`, and the `signIn` options (links) when signed out |
 | GET | `/oauth2/authorization/{google,github}` | starts signing in with that provider |
 | POST | `/api/logout` | signs out (204) |
+| GET / PUT | `/api/account` | name, email, public link (`handle`, `publicLab`), photo space used and allowed; PUT sets `name`, `handle`, `publicLab` (409 if the link name is taken) |
+| GET | `/api/account/export` | the whole lab as one JSON download |
+| DELETE | `/api/account` | deletes the account and everything in the lab, and signs out everywhere |
+| GET | `/api/u/{handle}/...` | a public lab, read-only, for anyone: `experiments` (and their `groups`, `plants`, `observations`), `plants`, `seed-lots`, `stock`, `lineage`, `photos`; 404 unless that lab is public |
+| GET | `/u/{handle}` | the UI, showing that public lab |
+| GET | `/privacy` | the privacy policy |
 | GET | `/api/dev/login?as=alice\|bob` | dev profile only: signs in as a development account |
 | GET | `/actuator/health` | no auth |
 

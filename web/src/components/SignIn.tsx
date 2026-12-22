@@ -22,6 +22,7 @@ export function SignIn() {
         ) : (
           <p className="mut">Sign-in isn't set up on this server yet.</p>
         )}
+        <p className="hint"><a href="/privacy">Privacy</a>: your lab is yours. No ads, no tracking, and you can download or delete it all.</p>
       </div>
     </section>
   );

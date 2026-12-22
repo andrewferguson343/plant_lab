@@ -249,16 +249,9 @@ class IsolationTest extends ApiTestBase {
 	}
 
 	private UUID uploadPhoto() throws Exception {
-		var img = new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB);
-		var out = new java.io.ByteArrayOutputStream();
-		javax.imageio.ImageIO.write(img, "png", out);
-		String body = mvc.perform(as(post("/api/photos").header("X-Client", "test").contentType("image/png").content(out.toByteArray())))
-			.andExpect(status().isCreated())
-			.andReturn()
-			.getResponse()
-			.getContentAsString();
-		return UUID.fromString(JsonPath.read(body, "$.id"));
+		return uploadPhoto(2);
 	}
+
 
 	private static String plant(String tag, UUID exp, UUID grp, UUID lot) {
 		return """

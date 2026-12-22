@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { api, errText, type ApiError } from '../lib/api';
+import { api, errText, photoUrl, type ApiError } from '../lib/api';
 import { closeDialog, convertShown, curId, fromC, put, S, setUnit, toC, unit, type Dialog } from '../lib/store';
 import { col, envText, grpsOf, isCut, logsOf, plantsOf } from '../lib/selectors';
 import type { Count, Env, Log } from '../lib/types';
@@ -191,7 +191,7 @@ export function LogDialog({ d }: { d: Extract<Dialog, { type: 'log' }> }) {
           <div className="ph">
             {keepPhotos.map((id) => (
               <button key={'a' + id} type="button" aria-label="Remove photo" onClick={() => setKeepPhotos(keepPhotos.filter((x) => x !== id))}>
-                <img src={`/api/photos/${encodeURIComponent(id)}`} alt="" /><span className="x">×</span>
+                <img src={photoUrl(id)} alt="" /><span className="x">×</span>
               </button>
             ))}
             {newFiles.map((f) => (

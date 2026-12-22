@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { deleteExp, delLog } from '../lib/actions';
-import { errText } from '../lib/api';
+import { errText, photoUrl } from '../lib/api';
 import { canChange, curId, openDialog, put, S, setArchived, st, toast } from '../lib/store';
 import {
   aboutText, col, descendantsOf, envText, grpsOf, gStats, isCut, logsOf, took, tookAll, parentName, PLANT_STATUS, plantsOf, replatesOf, STATUS,
@@ -379,7 +379,7 @@ function Entry({ l, e }: { l: Log; e: Exp }) {
           <div className="ph">
             {l.photos.map((pid) => (
               <button key={pid} type="button" aria-label="Open photo" onClick={() => openDialog({ type: 'photo', id: pid })}>
-                <img loading="lazy" src={`/api/photos/${encodeURIComponent(pid)}`} alt="" />
+                <img loading="lazy" src={photoUrl(pid)} alt="" />
               </button>
             ))}
           </div>

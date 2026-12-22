@@ -38,7 +38,8 @@ export function Brand() {
 
 export function Header({ view, cur }: { view: View; cur: string | null }) {
   const sync = syncState();
-  const nav: [string, View, string][] = [['#', 'exps', 'Grows'], ['#calendar', 'cal', 'Calendar'], ['#inventory', 'stock', 'Inventory'], ['#plants', 'plants', 'Plants'], ['#seeds', 'seeds', 'Seeds']];
+  const nav = ([['#', 'exps', 'Grows'], ['#calendar', 'cal', 'Calendar'], ['#inventory', 'stock', 'Inventory'], ['#plants', 'plants', 'Plants'], ['#seeds', 'seeds', 'Seeds']] as [string, View, string][])
+    .filter(([, v]) => !(st.pub && v === 'cal'));
   const due = st.canEdit ? dueNow() : 0;
   return (
     <header className="top">
@@ -53,9 +54,13 @@ export function Header({ view, cur }: { view: View; cur: string | null }) {
         ))}
       </nav>
       <span className="grow" />
-      <span className="sync" title={sync.text} style={{ '--sc': sync.color } as CSSProperties}>
-        <span className="synct">{sync.text}</span>
-      </span>
+      {st.pub ? (
+        <span className="publab" title="Shared lab, read-only">{st.pub.name || st.pub.handle}'s lab</span>
+      ) : (
+        <span className="sync" title={sync.text} style={{ '--sc': sync.color } as CSSProperties}>
+          <span className="synct">{sync.text}</span>
+        </span>
+      )}
       {cur && <button className="ghost" aria-label="Export" onClick={() => openDialog({ type: 'export' })}>
         <svg className="bi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" /></svg>
         <span className="long">Export</span>
@@ -64,10 +69,12 @@ export function Header({ view, cur }: { view: View; cur: string | null }) {
       {st.user && (
         <Menu className="ghost acct" label="Account" text={(st.user.name || st.user.email || '?').trim().charAt(0).toUpperCase()}
           items={[
-            { label: `Signed in as ${st.user.name || st.user.email}`, onClick: () => {} },
-            { label: 'Sign out', onClick: signOut },
+            { label: 'Account and sharing', onClick: () => openDialog({ type: 'account' }) },
+            { label: 'Download my data', href: '/api/account/export' },
+            { label: `Sign out ${st.user.name || st.user.email}`, onClick: signOut },
           ]} />
       )}
+      {st.pub && <a className="btn ghost yours" href="/">Your lab</a>}
     </header>
   );
 }

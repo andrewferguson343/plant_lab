@@ -120,7 +120,19 @@ export interface ApiError {
   message: string;
 }
 
+/** On /u/<handle>: the public lab being looked at, read-only. Null in your own lab. */
+export const PUB = /^\/u\/([a-z0-9-]+)\/?$/i.exec(location.pathname)?.[1]?.toLowerCase() ?? null;
+
+/** In a public lab, reads go to that lab's read-only mirror of the API. */
+function pubUrl(url: string) {
+  if (!PUB || !url.startsWith('/api/') || url.startsWith('/api/u/') || url === '/api/session') return url;
+  return `/api/u/${PUB}/${url.slice(5)}`;
+}
+
+export const photoUrl = (id: string) => pubUrl(`/api/photos/${encodeURIComponent(id)}`);
+
 export async function api<T = J>(method: string, url: string, body?: BodyInit | null, headers: Record<string, string> = {}): Promise<T> {
+  if (method === 'GET') url = pubUrl(url);
   let r: Response;
   try {
     r = await fetch(url, { method, body, headers: { 'X-Client': CID, ...headers } });

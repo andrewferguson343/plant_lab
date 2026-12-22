@@ -4,7 +4,7 @@
  * Other devices' changes arrive as server-sent events.
  */
 import { useSyncExternalStore } from 'react';
-import { api, CID, errText, fromApi, toApi } from './api';
+import { api, CID, errText, fromApi, PUB, toApi } from './api';
 import type { CalItem, Exp, Grp, Log, Lot, Plant, Stock } from './types';
 import { r1, today } from './util';
 
@@ -40,8 +40,10 @@ export const st = {
   everLive: false,
   /** Whether this visitor can change data. Off until the server says otherwise. */
   canEdit: false,
-  /** checking until the server answers; out shows the sign-in screen. */
-  session: 'checking' as 'checking' | 'out' | 'in',
+  /** checking until the server answers; out shows the sign-in screen; public is someone's shared lab (/u/name), and gone one that isn't shared. */
+  session: 'checking' as 'checking' | 'out' | 'in' | 'public' | 'gone',
+  /** The shared lab being looked at. */
+  pub: null as { name: string; handle: string } | null,
   user: null as SessionUser | null,
   /** Ways to sign in (Google, GitHub; development accounts in dev). */
   signIn: [] as SignInOption[],
@@ -65,6 +67,24 @@ export async function loadSession() {
     st.sessionErr = true;
   }
   emit();
+}
+
+/* ---------- your account ---------- */
+export type Account = { name: string; email: string | null; handle: string | null; publicLab: boolean; photoBytes: number; photoQuota: number };
+
+export const loadAccount = () => api<Account>('GET', '/api/account');
+
+export async function saveAccount(s: { name?: string; handle: string | null; publicLab: boolean }) {
+  const a = await api<Account>('PUT', '/api/account', JSON.stringify(s), { 'Content-Type': 'application/json' });
+  if (st.user) st.user = { ...st.user, name: a.name };
+  emit();
+  return a;
+}
+
+/** Deletes the account and the whole lab, then shows the sign-in screen. */
+export async function deleteAccount() {
+  await api('DELETE', '/api/account');
+  location.replace('/');
 }
 
 /** Signs out here (the session is ended on the server) and goes back to the sign-in screen. */
@@ -381,6 +401,7 @@ export type Dialog =
   | { type: 'tostock'; groupId: string }
   | { type: 'task'; id?: string | null; date?: string; experimentId?: string | null }
   | { type: 'export' }
+  | { type: 'account' }
   | { type: 'photo'; id: string };
 
 export interface Confirm {
@@ -474,12 +495,37 @@ export function runUndo() {
 /* ---------- live sync and navigation ---------- */
 /** Finds out who is signed in, then opens their lab. Signed out, nothing else loads: the sign-in screen shows. */
 export async function start() {
+  if (PUB) return startPublic();
   await loadSession();
   while (st.session === 'checking') {
     await new Promise((r) => setTimeout(r, 3000));
     await loadSession();
   }
   if (st.session === 'in') startLab();
+}
+
+/** Someone's shared lab: read-only, no live updates, no calendar. Anyone can look, signed in or not. */
+async function startPublic() {
+  for (;;) {
+    try {
+      st.pub = await api<{ name: string; handle: string }>('GET', `/api/u/${PUB}`);
+      st.session = 'public';
+      document.title = `${st.pub.name || st.pub.handle}'s lab Â· Seed & Flask`;
+      break;
+    } catch (e) {
+      if ((e as { status?: number }).status === 404) {
+        st.session = 'gone';
+        emit();
+        return;
+      }
+      st.sessionErr = true;
+      emit();
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
+  st.canEdit = false;
+  emit();
+  startLab();
 }
 
 function startLab() {
@@ -501,6 +547,11 @@ function startLab() {
     } else if (!h.startsWith('#e-')) loadAll();
     emit();
   });
+
+  if (PUB) {
+    loadAll();
+    return;
+  }
 
   let pendingAll = false, pendingExp = false, pendingLots = false, pendingInv = false, pendingStock = false;
   let syncT: ReturnType<typeof setTimeout> | undefined;

@@ -67,6 +67,13 @@ plantlab:
       client-secret: ""
   # The lab from before sign-in existed goes to whoever first signs in with this verified address.
   owner-email: ""
+  # Shown on /privacy as the address to write to; the owner's address if empty.
+  contact-email: ""
+  # What one user may use, since anyone can sign up.
+  limits:
+    photo-bytes-per-user: 1073741824
+    writes-per-minute: 300
+    photos-per-hour: 200
   photos:
     max-bytes: 33554432
     orphan-grace: 24h
