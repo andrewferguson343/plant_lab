@@ -18,6 +18,7 @@ import { ConfirmDialog, ExportDialog, PhotoDialog, ToastBar } from './dialogs/Mi
 import { PlantDialog } from './dialogs/PlantDialog';
 import { StockDialog } from './dialogs/StockDialog';
 import { AccountDialog } from './dialogs/AccountDialog';
+import { ThemeDialog } from './dialogs/ThemeDialog';
 import { TaskDialog } from './dialogs/TaskDialog';
 import { ToStockDialog } from './dialogs/ToStockDialog';
 import { curId, ensureLoaded, S, st, ui, useStore, viewOf } from './lib/store';
@@ -74,6 +75,7 @@ function ActiveDialog() {
     case 'export': return <ExportDialog key={key} d={d} />;
     case 'photo': return <PhotoDialog key={key} d={d} />;
     case 'account': return <AccountDialog key={key} d={d} />;
+    case 'theme': return <ThemeDialog key={key} d={d} />;
   }
 }
 

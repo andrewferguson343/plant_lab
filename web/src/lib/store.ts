@@ -134,6 +134,49 @@ export function setUnit(u: 'F' | 'C') {
   }
   emit();
 }
+/* ---------- theme (per device) ---------- */
+export const THEMES = [
+  { id: 'system', name: 'System', band: '#15402d', bg: 'linear-gradient(90deg,#ffffff 50%,#0d1511 50%)', leaf: '#c4ef4f', ink: '#56685d', dots: ['#1f8a4c', '#c4501f', '#5fd38d'] },
+  { id: 'light', name: 'Light', band: '#15402d', bg: '#ffffff', leaf: '#c4ef4f', ink: '#13201a', dots: ['#1f8a4c', '#c4501f', '#2d5fc4'] },
+  { id: 'dark', name: 'Dark', band: '#0a2117', bg: '#0d1511', leaf: '#c4ef4f', ink: '#e4ede6', dots: ['#5fd38d', '#ff9466', '#86abff'] },
+  { id: 'notebook', name: 'Lab notebook', band: '#1d2a44', bg: '#fbf8f1', leaf: '#f2c14e', ink: '#1d2a44', dots: ['#2a7a4b', '#c0571f', '#2d5fc4'] },
+  { id: 'terracotta', name: 'Terracotta', band: '#7a3418', bg: '#fbf4ec', leaf: '#f0a868', ink: '#3a2418', dots: ['#4f7d3a', '#c4501f', '#3b65a8'] },
+  { id: 'orchid', name: 'Orchid', band: '#4a2358', bg: '#fbf8fc', leaf: '#f6a6d1', ink: '#2b1d33', dots: ['#2f8a5a', '#a03ca0', '#3d5fc4'] },
+  { id: 'greenhouse', name: 'Greenhouse night', band: '#0b2a2a', bg: '#0f1d1d', leaf: '#b7e07a', ink: '#d6e4dc', dots: ['#7fd6a0', '#f0a477', '#8ab8f0'] },
+  { id: 'mocha', name: 'Mocha', band: '#11111b', bg: '#1e1e2e', leaf: '#a6e3a1', ink: '#cdd6f4', dots: ['#cba6f7', '#fab387', '#89b4fa'] },
+  { id: 'growlight', name: 'Grow light', band: '#241a0d', bg: '#17120c', leaf: '#ffb547', ink: '#f1e2c6', dots: ['#c8d66a', '#ff9a5c', '#e39ac0'] },
+  { id: 'contrast', name: 'High contrast', band: '#000000', bg: 'linear-gradient(90deg,#ffffff 50%,#000000 50%)', leaf: '#ffe600', ink: '#808080', dots: ['#006b2e', '#b33a00', '#4dff88'] },
+] as const;
+export type ThemeId = (typeof THEMES)[number]['id'];
+
+export let theme: ThemeId = 'system';
+try {
+  const t = localStorage.getItem('pl.theme');
+  if (THEMES.some((x) => x.id === t)) theme = t as ThemeId;
+} catch {
+  /* private mode */
+}
+
+/** The browser's own bar matches the header band. */
+function syncThemeColor() {
+  const band = getComputedStyle(document.documentElement).getPropertyValue('--band').trim();
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', band.startsWith('#') ? band : THEMES.find((x) => x.id === theme)!.band);
+}
+
+export function setTheme(t: ThemeId) {
+  theme = t;
+  if (t === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+  try {
+    localStorage.setItem('pl.theme', t);
+  } catch {
+    /* private mode: for this visit only */
+  }
+  syncThemeColor();
+  emit();
+}
+if (typeof document !== 'undefined') queueMicrotask(syncThemeColor);
+
 /** Converts a displayed temperature between units, for a field the user already filled in. */
 export const convertShown = (v: number, from: 'F' | 'C', to: 'F' | 'C') => (from === to ? v : to === 'C' ? r1(((v - 32) * 5) / 9) : r1((v * 9) / 5 + 32));
 export const toC = (v: number | null) => (v == null ? null : unit === 'F' ? r1(((v - 32) * 5) / 9) : v);
@@ -402,6 +445,7 @@ export type Dialog =
   | { type: 'task'; id?: string | null; date?: string; experimentId?: string | null }
   | { type: 'export' }
   | { type: 'account' }
+  | { type: 'theme' }
   | { type: 'photo'; id: string };
 
 export interface Confirm {
@@ -422,7 +466,7 @@ export const ui = {
   toast: null as Toast | null,
 };
 
-const READ_ONLY_DIALOGS = new Set(['export', 'photo', 'stock']);
+const READ_ONLY_DIALOGS = new Set(['export', 'photo', 'stock', 'theme']);
 /** Whether this visitor can change things in the grow: signed in (or no password), and the grow isn't archived. */
 export const canChange = (expId: string | null | undefined) => st.canEdit && !(expId && S.exp.get(expId)?.archivedAt);
 
