@@ -119,6 +119,13 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<configuration>
+					<!-- `./mvnw spring-boot:run` only: turns on the dev profile, which fills an empty database with
+					     test data (dev.plantlab.devseed). The packaged jar and the Docker image never use it. -->
+					<profiles>
+						<profile>dev</profile>
+					</profiles>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>

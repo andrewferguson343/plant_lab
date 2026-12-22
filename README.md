@@ -56,6 +56,15 @@ cd api
 Spring Boot starts the Postgres in `api/compose.yaml` and points the datasource at it. Flyway migrates
 on startup.
 
+`spring-boot:run` also turns on the `dev` profile, and on an empty database that fills in test data
+(`api/src/main/java/dev/plantlab/devseed/DevSeed.java`): seed lots, mother plants, grows in every state,
+inventory and tasks, dated relative to the day it runs. It never touches a database with anything in it, and
+the packaged jar never runs it. To start over from fresh test data:
+
+```bash
+docker compose -f api/compose.yaml down -v   # wipes the dev database
+```
+
 The UI is a Vite + React + TypeScript app in `web/`. In a second terminal:
 
 ```bash
