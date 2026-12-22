@@ -72,7 +72,7 @@ public abstract class ApiTestBase {
 		return mvc.perform(as(put(path).header("X-Client", "test").contentType(MediaType.APPLICATION_JSON).content(json)));
 	}
 
-	/** A 2Ã—2 PNG, or {@code size}Ã—{@code size} of noise (which doesn't compress) for a bigger file. */
+	/** A 2×2 PNG, or {@code size}×{@code size} of noise (which doesn't compress) for a bigger file. */
 	protected UUID uploadPhoto(int size) throws Exception {
 		var img = new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_RGB);
 		var rnd = new java.util.Random(size);

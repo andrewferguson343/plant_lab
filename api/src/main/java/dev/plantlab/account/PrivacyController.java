@@ -69,6 +69,9 @@ class PrivacyController {
 			<h2>What it does with it</h2>
 			<p>Shows it back to you, on whichever device you sign in from. Nothing is sold, shared with advertisers or used to
 			profile you. Your lab is private: nobody else who signs in can see it.</p>
+			<p><b>What the person running the site sees.</b> To keep it running and spot abuse, the site's operator has a list
+			of accounts: name, email address, when you joined and last signed in, how many grows, plants, log entries and
+			photos your lab holds, and when things were added. Not what's in them: no names of grows, notes or photos.</p>
 			<p><b>Unless you make it public.</b> If you turn on a public link for your lab, anyone with the link can see your
 			grows, notes, photos, seed lots, plants and inventory, read-only. Your email address and tasks are never shown.
 			Turn the link off and it stops working at once.</p>

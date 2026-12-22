@@ -59,6 +59,7 @@ export function Header({ view, cur }: { view: View; cur: string | null }) {
           items={[
             { label: 'Account and sharing', onClick: () => openDialog({ type: 'account' }) },
             { label: 'Theme', onClick: () => openDialog({ type: 'theme' }) },
+            ...(st.user.admin ? [{ label: 'Admin', href: '#admin' }] : []),
             { label: 'Download my data', href: '/api/account/export' },
             { label: `Sign out ${st.user.name || st.user.email}`, onClick: signOut },
           ]} />

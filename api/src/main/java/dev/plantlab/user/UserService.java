@@ -14,7 +14,7 @@ import dev.plantlab.config.PlantLabProperties;
 @Service
 public class UserService {
 
-	public record User(UUID id, String name, String email, String handle, boolean publicLab) {
+	public record User(UUID id, String name, String email, String handle, boolean publicLab, boolean admin) {
 	}
 
 	/** Owns everything from before sign-in existed, until its owner signs in (V16__owners.sql). */
@@ -63,15 +63,18 @@ public class UserService {
 				.param("email", mail)
 				.update();
 		}
-		// a newly verified address is worth keeping; the name is the user's to change, so only fill it in if blank
+		// a newly verified address is worth keeping; the name is the user's to change, so only fill it in if blank.
+		// The site's owner (plantlab.owner-email, verified) is an admin; taking it away is done in the database.
 		jdbc.sql("""
 				UPDATE app_user SET last_login_at = now(), email = coalesce(:email, email),
-				  name = CASE WHEN name = '' THEN :name ELSE name END
+				  name = CASE WHEN name = '' THEN :name ELSE name END,
+				  admin = admin OR :owner
 				WHERE id = :id
 				""")
 			.param("id", id)
 			.param("email", mail)
 			.param("name", display)
+			.param("owner", mail != null && !ownerEmail.isEmpty() && mail.equals(ownerEmail))
 			.update();
 		return find(id).orElseThrow();
 	}
@@ -96,10 +99,10 @@ public class UserService {
 	}
 
 	public Optional<User> find(UUID id) {
-		return jdbc.sql("SELECT id, name, email, handle, public_lab FROM app_user WHERE id = :id")
+		return jdbc.sql("SELECT id, name, email, handle, public_lab, admin FROM app_user WHERE id = :id")
 			.param("id", id)
 			.query((rs, n) -> new User(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("email"),
-					rs.getString("handle"), rs.getBoolean("public_lab")))
+					rs.getString("handle"), rs.getBoolean("public_lab"), rs.getBoolean("admin")))
 			.optional();
 	}
 

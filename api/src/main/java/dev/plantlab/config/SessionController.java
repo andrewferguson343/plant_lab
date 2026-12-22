@@ -25,7 +25,7 @@ class SessionController {
 		this.extraLinks = extraLinks;
 	}
 
-	public record SessionUser(String id, String name, String email) {
+	public record SessionUser(String id, String name, String email, boolean admin) {
 	}
 
 	/**
@@ -39,7 +39,7 @@ class SessionController {
 	Session session() {
 		Me me = LabPrincipals.me(SecurityContextHolder.getContext().getAuthentication());
 		SessionUser user = me == null ? null
-				: users.find(me.id()).map(u -> new SessionUser(u.id().toString(), u.name(), u.email())).orElse(null);
+				: users.find(me.id()).map(u -> new SessionUser(u.id().toString(), u.name(), u.email(), u.admin())).orElse(null);
 		List<SignInLinks.SignIn> options = new ArrayList<>();
 		if (user == null) {
 			providers.list().forEach(r -> options.add(new SignInLinks.SignIn(r.getRegistrationId(), r.getClientName(),

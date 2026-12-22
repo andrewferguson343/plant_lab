@@ -51,7 +51,7 @@ export const st = {
   sessionErr: false,
 };
 
-export type SessionUser = { id: string; name: string; email: string | null };
+export type SessionUser = { id: string; name: string; email: string | null; admin: boolean };
 export type SignInOption = { id: string; name: string; url: string };
 
 export async function loadSession() {
@@ -378,11 +378,11 @@ export const loadLots = () => loadKind('lot', '/api/seed-lots');
 export const loadInv = () => loadKind('inv', '/api/plants');
 export const loadStock = () => loadKind('stock', '/api/stock');
 
-export type View = 'exps' | 'seeds' | 'plants' | 'stock' | 'tree' | 'cal';
+export type View = 'exps' | 'seeds' | 'plants' | 'stock' | 'tree' | 'cal' | 'admin';
 export function viewOf(hash: string): View {
   const h = hash.slice(1);
   if (h.startsWith('tree-')) return 'tree';
-  return h === 'seeds' ? 'seeds' : h === 'plants' ? 'plants' : h === 'inventory' ? 'stock' : h === 'calendar' ? 'cal' : 'exps';
+  return h === 'seeds' ? 'seeds' : h === 'plants' ? 'plants' : h === 'inventory' ? 'stock' : h === 'calendar' ? 'cal' : h === 'admin' ? 'admin' : 'exps';
 }
 
 /** Starts whatever load the current page still needs. Safe to call on every render. */
@@ -554,7 +554,7 @@ async function startPublic() {
     try {
       st.pub = await api<{ name: string; handle: string }>('GET', `/api/u/${PUB}`);
       st.session = 'public';
-      document.title = `${st.pub.name || st.pub.handle}'s lab Â· Seed & Flask`;
+      document.title = `${st.pub.name || st.pub.handle}'s lab · Seed & Flask`;
       break;
     } catch (e) {
       if ((e as { status?: number }).status === 404) {
@@ -588,7 +588,7 @@ function startLab() {
     } else if (h === '#inventory') {
       st.loadFail.stock = false;
       loadStock();
-    } else if (!h.startsWith('#e-')) loadAll();
+    } else if (!h.startsWith('#e-') && h !== '#admin') loadAll();
     emit();
   });
 

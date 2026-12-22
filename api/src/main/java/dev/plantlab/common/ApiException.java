@@ -24,6 +24,10 @@ public class ApiException extends RuntimeException {
 		return new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, detail);
 	}
 
+	public static ApiException forbidden(String detail) {
+		return new ApiException(HttpStatus.FORBIDDEN, detail);
+	}
+
 	public static ApiException unauthorized(String detail) {
 		return new ApiException(HttpStatus.UNAUTHORIZED, detail);
 	}

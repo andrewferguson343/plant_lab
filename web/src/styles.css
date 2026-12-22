@@ -390,3 +390,12 @@ fieldset.danger-zone legend{color:var(--warn)}
 .swatch i{display:block}
 .swatch span{display:flex;align-items:center;gap:5px;padding:0 7px}
 .swatch b{width:12px;height:12px;border-radius:50%}
+
+/* admin */
+.admin{display:grid;gap:40px}
+.admin h2{margin-bottom:12px}
+.tagpill{margin-left:8px;font-size:11px;vertical-align:2px;background:var(--card);color:var(--mut);border:1px solid var(--line)}
+.feed{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line)}
+.feed li{display:flex;justify-content:space-between;gap:16px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.feed time{color:var(--mut);white-space:nowrap;font-size:14px}
+@media(min-width:1100px){.admin{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}}
