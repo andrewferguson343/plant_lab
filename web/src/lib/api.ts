@@ -148,7 +148,9 @@ export async function api<T = J>(method: string, url: string, body?: BodyInit | 
     }
     throw { status: r.status, message: p.detail || p.title || `HTTP ${r.status}` } satisfies ApiError;
   }
-  return (r.status === 204 ? null : r.json()) as Promise<T>;
+  // 204, or a 202 with nothing to say
+  const text = r.status === 204 ? '' : await r.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 export function errText(e: unknown) {

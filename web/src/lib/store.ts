@@ -70,7 +70,7 @@ export async function loadSession() {
 }
 
 /* ---------- your account ---------- */
-export type Account = { name: string; email: string | null; handle: string | null; publicLab: boolean; photoBytes: number; photoQuota: number };
+export type Account = { name: string; email: string | null; handle: string | null; publicLab: boolean; publicBlocked: boolean; photoBytes: number; photoQuota: number };
 
 export const loadAccount = () => api<Account>('GET', '/api/account');
 
@@ -446,6 +446,7 @@ export type Dialog =
   | { type: 'export' }
   | { type: 'account' }
   | { type: 'theme' }
+  | { type: 'report' }
   | { type: 'photo'; id: string };
 
 export interface Confirm {
@@ -466,7 +467,7 @@ export const ui = {
   toast: null as Toast | null,
 };
 
-const READ_ONLY_DIALOGS = new Set(['export', 'photo', 'stock', 'theme']);
+const READ_ONLY_DIALOGS = new Set(['export', 'photo', 'stock', 'theme', 'report']);
 /** Whether this visitor can change things in the grow: signed in (or no password), and the grow isn't archived. */
 export const canChange = (expId: string | null | undefined) => st.canEdit && !(expId && S.exp.get(expId)?.archivedAt);
 

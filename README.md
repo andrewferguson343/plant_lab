@@ -111,7 +111,9 @@ and delete their account, which deletes their whole lab at once. The privacy pol
 set `PLANTLAB_CONTACT_EMAIL` for its contact line, and give Google its URL when setting up sign-in.
 
 Admins: signing in with the verified `PLANTLAB_OWNER_EMAIL` address makes that account an admin. To add or
-remove one by hand: `UPDATE app_user SET admin = true|false WHERE email = '...'`. It's checked on every request.
+remove one by hand: `UPDATE app_user SET admin = true|false WHERE email = '...'`, or from the admin page. It's
+checked on every request. Admins can't suspend, delete or unmake themselves, so there's always one left. Every
+admin action goes in `admin_log`, which keeps names after the account is deleted (the privacy page says so).
 
 ## Backup and restore
 
@@ -163,7 +165,13 @@ client-generated UUIDs and need an `X-Client` header (CSRF guard). Errors are RF
 | GET | `/api/u/{handle}/...` | a public lab, read-only, for anyone: `experiments` (and their `groups`, `plants`, `observations`), `plants`, `seed-lots`, `stock`, `lineage`, `photos`; 404 unless that lab is public |
 | GET | `/u/{handle}` | the UI, showing that public lab |
 | GET | `/privacy` | the privacy policy |
-| GET | `/api/admin` | admins only (403 otherwise): every account with counts of what its lab holds, totals, and the last 30 days of activity. Never the contents of a lab. The UI shows it at `#admin` |
+| GET | `/api/admin` | admins only (403 otherwise): every account with counts of what its lab holds, totals, open reports, the signup setting, the last 30 days of activity and the admin log. Never the contents of a lab. The UI shows it at `#admin` |
+| POST | `/api/admin/users/{id}/suspend` · `/unsuspend` | `{"reason"}`: signs them out everywhere, refuses their sign-ins, hides their public lab; the lab is kept |
+| PUT | `/api/admin/users/{id}/public-blocked` · `/admin` | `{"on": true\|false}`: keep their public link off; make or unmake an admin |
+| DELETE | `/api/admin/users/{id}` | deletes the account and its whole lab |
+| PUT | `/api/admin/settings/signups-open` | `{"on": false}` stops new accounts; existing ones and the owner still sign in |
+| POST | `/api/admin/reports/{id}/resolve` | `{"action": "dismiss" \| "hide" \| "suspend"}`; closes every open report of that lab |
+| POST | `/api/u/{handle}/report` | anyone, signed in or not: `{"reason"}` (5 an hour per person or address; the address isn't stored) |
 | GET | `/api/dev/login?as=alice\|bob` | dev profile only: signs in as a development account |
 | GET | `/actuator/health` | no auth |
 

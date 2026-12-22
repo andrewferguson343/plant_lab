@@ -75,6 +75,11 @@ class PrivacyController {
 			<p><b>Unless you make it public.</b> If you turn on a public link for your lab, anyone with the link can see your
 			grows, notes, photos, seed lots, plants and inventory, read-only. Your email address and tasks are never shown.
 			Turn the link off and it stops working at once.</p>
+			<p><b>Reports and moderation.</b> Anyone looking at a public lab can report it. A report keeps what they wrote,
+			which lab, when, and who sent it if they were signed in. Their IP address is only used to limit how many
+			reports come from one place, and isn't stored. An admin can turn off a lab's public link, or suspend an
+			account: its owner is signed out and can't sign in, and the lab is kept, not deleted. What admins do is
+			recorded with the name of the account it was about, and that record stays after the account is deleted.</p>
 
 			<h2>Who else is involved</h2>
 			<p>The sign-in provider you choose (Google or GitHub) handles signing in, under its own privacy policy. Pages load
@@ -85,8 +90,8 @@ class PrivacyController {
 			<p>In the app, open the account menu (your initial, top right):</p>
 			<ul>
 			  <li><b>Download my data</b> gives you everything in your lab as one JSON file.</li>
-			  <li><b>Delete account</b> deletes your account and everything in your lab straight away. Database backups, if
-			  any, roll over and drop it within 30 days.</li>
+			  <li><b>Account and sharing, then Delete account</b> deletes your account and everything in your lab straight
+			  away, except the admin record above. Database backups, if any, roll over and drop it within 30 days.</li>
 			</ul>
 
 			<h2>Children</h2>

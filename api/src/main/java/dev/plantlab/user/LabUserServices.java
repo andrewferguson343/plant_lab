@@ -39,7 +39,7 @@ public class LabUserServices {
 		return request -> {
 			OidcUser user = oidc.loadUser(request);
 			String provider = request.getClientRegistration().getRegistrationId();
-			UserService.User lab = users.signIn(provider, user.getSubject(), user.getEmail(),
+			UserService.User lab = signIn(provider, user.getSubject(), user.getEmail(),
 					Boolean.TRUE.equals(user.getEmailVerified()), user.getFullName());
 			Map<String, Object> claims = new HashMap<>(user.getUserInfo() != null ? user.getUserInfo().getClaims() : Map.of());
 			claims.put("sub", user.getSubject());
@@ -57,9 +57,20 @@ public class LabUserServices {
 			Object login = user.getAttributes().get("login"), name = user.getAttributes().get("name");
 			String display = name != null && !name.toString().isBlank() ? name.toString() : login != null ? login.toString() : "";
 			String email = "github".equals(provider) ? githubVerifiedEmail(request.getAccessToken().getTokenValue()) : null;
-			UserService.User lab = users.signIn(provider, user.getName(), email, email != null, display);
+			UserService.User lab = signIn(provider, user.getName(), email, email != null, display);
 			return LabPrincipals.principal(lab.id(), lab.name(), user.getAttributes());
 		};
+	}
+
+	/** A refusal becomes a failed sign-in whose error code the failure handler passes on to the sign-in screen. */
+	private UserService.User signIn(String provider, String subject, String email, boolean verified, String name) {
+		try {
+			return users.signIn(provider, subject, email, verified, name);
+		}
+		catch (UserService.SignInRefused ex) {
+			throw new org.springframework.security.oauth2.core.OAuth2AuthenticationException(
+					new org.springframework.security.oauth2.core.OAuth2Error(ex.code(), ex.getMessage(), null), ex.getMessage());
+		}
 	}
 
 	private record GitHubEmail(String email, boolean primary, boolean verified) {

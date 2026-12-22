@@ -69,7 +69,10 @@ class PublicLabController {
 	}
 
 	private Owner owner(String handle) {
-		return jdbc.sql("SELECT id, name FROM app_user WHERE handle = lower(:h) AND public_lab")
+		return jdbc.sql("""
+				SELECT id, name FROM app_user
+				WHERE handle = lower(:h) AND public_lab AND NOT public_blocked AND suspended_at IS NULL
+				""")
 			.param("h", handle)
 			.query((rs, n) -> new Owner(rs.getObject("id", UUID.class), rs.getString("name")))
 			.optional()

@@ -64,6 +64,7 @@ export function Header({ view, cur }: { view: View; cur: string | null }) {
             { label: `Sign out ${st.user.name || st.user.email}`, onClick: signOut },
           ]} />
       )}
+      {st.pub && <button className="ghost yours" onClick={() => openDialog({ type: 'report' })}>Report</button>}
       {st.pub && <a className="btn ghost yours" href="/">Your lab</a>}
     </header>
   );

@@ -1,8 +1,14 @@
 import { st } from '../lib/store';
 
+/** Why a sign-in was turned away (the server's ?signin= code). */
+const REFUSED: Record<string, string> = {
+  suspended: "This account is suspended. If you think that's a mistake, write to the address on the privacy page.",
+  closed: "New accounts aren't being made right now. If you already have one, sign in the same way as before.",
+};
+
 /** Shown to anyone not signed in: every lab is private to its owner. */
 export function SignIn() {
-  const failed = new URLSearchParams(location.search).has('signin');
+  const why = new URLSearchParams(location.search).get('signin');
   return (
     <section className="band dark gate signin">
       <div className="wrap">
@@ -11,7 +17,7 @@ export function SignIn() {
           Seed &amp; Flask keeps your grows, germination counts, seed stock and plants in one place, synced live across your devices.
           Sign in to open your lab, or to start one.
         </p>
-        {failed && <p className="err" role="alert">That sign-in didn't go through. Try again.</p>}
+        {why !== null && <p className="err" role="alert">{REFUSED[why] ?? "That sign-in didn't go through. Try again."}</p>}
         {st.signIn.length ? (
           <div className="signin-opts">
             {st.signIn.map((o) => (

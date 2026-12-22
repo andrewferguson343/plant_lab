@@ -136,12 +136,12 @@ class AccountTest extends ApiTestBase {
 		assertThat(rows(carol.id())).isZero();
 		assertThat(users.find(carol.id())).isEmpty();
 		assertThat(rows(bob.id())).isEqualTo(bobsBefore);
-		// its sessions are gone; even a credential that somehow outlived them sees nothing and can't write
+		// its sessions are gone; even a credential that somehow outlived them counts as signed out
 		assertThat(jdbc.sql("SELECT count(*) FROM spring_session WHERE principal_name = :p").param("p", carol.id().toString())
 			.query(Long.class).single()).isZero();
-		getJson("/api/experiments").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
-		putJson("/api/experiments/" + newId(), grow("Back from the dead"))
-			.andExpect(r -> assertThat(r.getResponse().getStatus()).isBetween(400, 499));
+		getJson("/api/experiments").andExpect(status().isUnauthorized());
+		getJson("/api/session").andExpect(jsonPath("$.user").doesNotExist());
+		putJson("/api/experiments/" + newId(), grow("Back from the dead")).andExpect(status().isUnauthorized());
 		assertThat(rows(carol.id())).isZero();
 	}
 

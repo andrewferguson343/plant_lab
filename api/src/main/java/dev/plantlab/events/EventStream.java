@@ -55,6 +55,14 @@ public class EventStream {
 		}
 	}
 
+	/** Ends this user's live pages (suspended or deleted). They reconnect, and are then turned away as signed out. */
+	public void disconnect(UUID owner) {
+		Set<SseEmitter> pages = emitters.remove(owner);
+		if (pages != null) {
+			pages.forEach(SseEmitter::complete);
+		}
+	}
+
 	/** Keeps proxies and phones from closing idle streams. */
 	@Scheduled(fixedRate = 25_000)
 	void heartbeat() {

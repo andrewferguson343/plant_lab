@@ -59,6 +59,9 @@ public class RateLimiter implements HandlerInterceptor {
 	private final Map<UUID, Bucket> writes = new ConcurrentHashMap<>();
 	private final Map<UUID, Bucket> photos = new ConcurrentHashMap<>();
 
+	/** Reports of public labs, by user or (signed out) by address: a few an hour is plenty for a real report. */
+	private final Map<String, Bucket> reports = new ConcurrentHashMap<>();
+
 	public RateLimiter(PlantLabProperties properties) {
 		this.limits = properties.limits();
 	}
@@ -85,6 +88,13 @@ public class RateLimiter implements HandlerInterceptor {
 		return true;
 	}
 
+	/** For {@code POST /api/u/{handle}/report}, which anyone may send. */
+	public void checkReport(String who, HttpServletResponse response) {
+		long now = System.nanoTime();
+		check(response, reports.computeIfAbsent(who, k -> new Bucket(5, 5 / 3600.0, now)), now,
+				"That's a lot of reports. Try again later, or write to the address on the privacy page.");
+	}
+
 	private static void check(HttpServletResponse response, Bucket bucket, long now, String message) {
 		long wait = bucket.take(now);
 		if (wait > 0) {
@@ -99,6 +109,7 @@ public class RateLimiter implements HandlerInterceptor {
 		long now = System.nanoTime();
 		writes.values().removeIf(b -> b.full(now));
 		photos.values().removeIf(b -> b.full(now));
+		reports.values().removeIf(b -> b.full(now));
 	}
 
 }

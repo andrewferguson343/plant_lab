@@ -54,7 +54,14 @@ class DevLogin implements SignInLinks {
 			response.sendError(HttpServletResponse.SC_NOT_FOUND);
 			return;
 		}
-		UserService.User user = users.signIn("dev", who, email(who), true, name);
+		UserService.User user;
+		try {
+			user = users.signIn("dev", who, email(who), true, name);
+		}
+		catch (UserService.SignInRefused ex) {
+			response.sendRedirect("/?signin=" + ex.code());
+			return;
+		}
 		// a fresh session id on sign-in, as with the real providers
 		request.getSession(true);
 		request.changeSessionId();

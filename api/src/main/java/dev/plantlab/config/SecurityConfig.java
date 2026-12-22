@@ -21,7 +21,12 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+
 import dev.plantlab.user.LabUserServices;
+import dev.plantlab.user.UserService;
 import dev.plantlab.user.MeResolver;
 
 /**
@@ -72,8 +77,9 @@ class SecurityConfig implements WebMvcConfigurer {
 	}
 
 	@Bean
-	SecurityFilterChain filterChain(HttpSecurity http, LoginProviders providers, LabUserServices users) {
+	SecurityFilterChain filterChain(HttpSecurity http, LoginProviders providers, LabUserServices users, JdbcClient jdbc) {
 		http.csrf(csrf -> csrf.disable())
+			.addFilterBefore(new AccountStatusFilter(jdbc), AuthorizationFilter.class)
 			// caching stays as the app sets it (photos are immutable; pages revalidate)
 			.headers(headers -> headers.cacheControl(cache -> cache.disable()))
 			.authorizeHttpRequests(auth -> auth
@@ -81,6 +87,8 @@ class SecurityConfig implements WebMvcConfigurer {
 				.requestMatchers("/api/session", "/api/dev/login").permitAll()
 				// public labs, read-only; a lab that isn't public answers 404
 				.requestMatchers(HttpMethod.GET, "/api/u/**").permitAll()
+				// anyone looking at a public lab can report it
+				.requestMatchers(HttpMethod.POST, "/api/u/*/report").permitAll()
 				.requestMatchers("/api/**").authenticated()
 				.anyRequest().permitAll())
 			.exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
@@ -98,7 +106,10 @@ class SecurityConfig implements WebMvcConfigurer {
 				.loginPage("/")
 				.userInfoEndpoint(info -> info.oidcUserService(users.oidc()).userService(users.oauth2()))
 				.defaultSuccessUrl("/", true)
-				.failureUrl("/?signin=failed"));
+				// back to the sign-in screen, which explains a refusal (suspended, signups closed)
+				.failureHandler((request, response, ex) -> response.sendRedirect("/?signin="
+						+ (ex instanceof OAuth2AuthenticationException o && UserService.SignInRefused.CODES.contains(o.getError().getErrorCode())
+								? o.getError().getErrorCode() : "failed"))));
 		}
 		return http.build();
 	}

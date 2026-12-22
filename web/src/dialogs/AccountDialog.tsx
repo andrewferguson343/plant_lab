@@ -64,8 +64,9 @@ export function AccountDialog({ d }: { d: Extract<Dialog, { type: 'account' }> }
 
             <fieldset>
               <legend>Share your lab</legend>
+              {a.publicBlocked && <p className="err">An admin turned off sharing for your lab. If you think that's a mistake, write to the address on the <a href="/privacy">privacy page</a>.</p>}
               <label className="chk">
-                <input type="checkbox" checked={f.publicLab} onChange={(ev) => set({ publicLab: ev.target.checked })} />
+                <input type="checkbox" checked={f.publicLab} disabled={a.publicBlocked} onChange={(ev) => set({ publicLab: ev.target.checked })} />
                 <span>Anyone with the link can look (read-only)</span>
               </label>
               <label>Link name

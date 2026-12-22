@@ -399,3 +399,15 @@ fieldset.danger-zone legend{color:var(--warn)}
 .feed li{display:flex;justify-content:space-between;gap:16px;padding:10px 2px;border-bottom:1px solid var(--line)}
 .feed time{color:var(--mut);white-space:nowrap;font-size:14px}
 @media(min-width:1100px){.admin{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}}
+.admin .wide{grid-column:1/-1}
+.admin h2 .badge{display:inline-block;min-width:26px;padding:0 8px;border-radius:13px;background:var(--warn);color:var(--bg);font:700 15px/26px var(--sans);text-align:center;vertical-align:4px}
+.warnpill{color:var(--warn);border-color:currentColor;background:transparent}
+.reports{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.reports li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 20px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;background:var(--card)}
+.reports li p{margin:6px 0;white-space:pre-wrap}
+.reports .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.dark .row{display:flex;flex-wrap:wrap;gap:8px}
+.band.dark .note{margin-top:14px;color:var(--leaf);font-weight:600}
+button.danger-bg{background:var(--warn);color:var(--bg);border-color:transparent}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.top button.yours{min-height:36px;padding:0 14px;color:var(--band-ink);border:1px solid #ffffff40;background:transparent}

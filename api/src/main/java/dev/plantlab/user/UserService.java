@@ -17,6 +17,24 @@ public class UserService {
 	public record User(UUID id, String name, String email, String handle, boolean publicLab, boolean admin) {
 	}
 
+	/** Why someone can't sign in; the sign-in screen explains each code. */
+	public static class SignInRefused extends RuntimeException {
+
+		public static final java.util.Set<String> CODES = java.util.Set.of("suspended", "closed");
+
+		private final String code;
+
+		SignInRefused(String code, String message) {
+			super(message);
+			this.code = code;
+		}
+
+		public String code() {
+			return code;
+		}
+
+	}
+
 	/** Owns everything from before sign-in existed, until its owner signs in (V16__owners.sql). */
 	public static final UUID UNCLAIMED = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
@@ -43,8 +61,16 @@ public class UserService {
 			.query(UUID.class)
 			.optional()
 			.orElse(null);
+		boolean owner = mail != null && !ownerEmail.isEmpty() && mail.equals(ownerEmail);
+		if (id != null && suspended(id)) {
+			throw new SignInRefused("suspended", "This account is suspended.");
+		}
 		if (id == null) {
-			id = claimsTheOldLab(mail) ? UNCLAIMED : UUID.randomUUID();
+			boolean claims = claimsTheOldLab(mail);
+			if (!claims && !owner && !signupsOpen()) {
+				throw new SignInRefused("closed", "New accounts aren't being made right now.");
+			}
+			id = claims ? UNCLAIMED : UUID.randomUUID();
 			if (UNCLAIMED.equals(id)) {
 				// becomes theirs: the name is filled in below, like any new user's
 				jdbc.sql("UPDATE app_user SET name = '' WHERE id = :id").param("id", id).update();
@@ -74,9 +100,18 @@ public class UserService {
 			.param("id", id)
 			.param("email", mail)
 			.param("name", display)
-			.param("owner", mail != null && !ownerEmail.isEmpty() && mail.equals(ownerEmail))
+			.param("owner", owner)
 			.update();
 		return find(id).orElseThrow();
+	}
+
+	private boolean suspended(UUID id) {
+		return jdbc.sql("SELECT suspended_at IS NOT NULL FROM app_user WHERE id = :id").param("id", id).query(Boolean.class).optional().orElse(false);
+	}
+
+	/** Whether people without an account can make one (an admin can close it; the owner can always get in). */
+	public boolean signupsOpen() {
+		return jdbc.sql("SELECT value FROM site_setting WHERE key = 'signups_open'").query(String.class).optional().map("true"::equals).orElse(true);
 	}
 
 	/**

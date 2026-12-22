@@ -29,7 +29,8 @@ import dev.plantlab.user.UserService;
 @Service
 public class AccountService {
 
-	public record Account(String name, String email, String handle, boolean publicLab, long photoBytes, long photoQuota) {
+	public record Account(String name, String email, String handle, boolean publicLab, boolean publicBlocked,
+			long photoBytes, long photoQuota) {
 	}
 
 	/** @param handle for the public link, /u/handle; blank for none */
@@ -68,7 +69,8 @@ public class AccountService {
 
 	public Account get(UUID owner) {
 		UserService.User u = users.find(owner).orElseThrow(() -> ApiException.notFound("Account"));
-		return new Account(u.name(), u.email(), u.handle(), u.publicLab(), photos.usedBytes(owner), photos.quotaBytes());
+		boolean blocked = jdbc.sql("SELECT public_blocked FROM app_user WHERE id = :id").param("id", owner).query(Boolean.class).single();
+		return new Account(u.name(), u.email(), u.handle(), u.publicLab(), blocked, photos.usedBytes(owner), photos.quotaBytes());
 	}
 
 	@Transactional
@@ -87,6 +89,9 @@ public class AccountService {
 		boolean publicLab = Boolean.TRUE.equals(in.publicLab());
 		if (publicLab && handle == null) {
 			throw ApiException.unprocessable("Pick a link name to make your lab public");
+		}
+		if (publicLab && get(owner).publicBlocked()) {
+			throw ApiException.unprocessable("An admin turned off sharing for your lab, so it can't be made public.");
 		}
 		try {
 			jdbc.sql("""

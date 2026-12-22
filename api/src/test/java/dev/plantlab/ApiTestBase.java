@@ -89,6 +89,11 @@ public abstract class ApiTestBase {
 		return body.contains("\"id\"") ? UUID.fromString(com.jayway.jsonpath.JsonPath.read(body, "$.id")) : null;
 	}
 
+	protected ResultActions postJson(String path, String json) throws Exception {
+		return mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path)
+			.header("X-Client", "test").contentType(MediaType.APPLICATION_JSON).content(json)));
+	}
+
 	protected ResultActions deleteJson(String path) throws Exception {
 		return mvc.perform(as(delete(path).header("X-Client", "test")));
 	}
