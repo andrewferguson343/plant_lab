@@ -2,12 +2,12 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { deleteGrp, parIn } from '../lib/actions';
 import { errText } from '../lib/api';
 import { canChange, convertShown, fromC, loadInv, loadLots, loadPicks, openDialog, picks, put, S, setUnit, st, toast, toC, unit } from '../lib/store';
-import { col, fmtQty, isCut, lotName, METHOD, parLabel, pickLabel, strat, took, type GStats } from '../lib/selectors';
-import type { Grp } from '../lib/types';
-import { fdy, iv, num, r1, stamp } from '../lib/util';
+import { col, fmtQty, isCut, logsOf, lotName, METHOD, parLabel, pickLabel, strat, took, type GStats } from '../lib/selectors';
+import type { Grp, Log } from '../lib/types';
+import { fdy, iv, num, r1, stamp, today, uid } from '../lib/util';
 import { Adds, EdForm, Menu, Val } from './Inline';
 import { treeHref } from './TreeView';
-import { LotOptions, MotherPicks, ParLink, PlantPicks } from './ui';
+import { LotOptions, MotherPicks, ParLink, PlantPicks, Stepper } from './ui';
 
 /** Saves part of a group, on top of the group as it is now. */
 function saveGrp(id: string, patch: Partial<Grp>, reload?: { lots?: boolean; inv?: boolean }) {
@@ -26,7 +26,7 @@ interface Ed {
   done: () => void;
 }
 
-type Key = 'head' | 'sown' | 'strat' | 'medium' | 'pre' | 'par' | 'loc' | 'notes' | 'plant';
+type Key = 'count' | 'head' | 'sown' | 'strat' | 'medium' | 'pre' | 'par' | 'loc' | 'notes' | 'plant';
 
 export function GroupCard({ g, s }: { g: Grp; s: GStats }) {
   const [open, setOpen] = useState<Key | null>(null);
@@ -39,6 +39,7 @@ export function GroupCard({ g, s }: { g: Grp; s: GStats }) {
 
   const editor = (k: Key): ReactNode => {
     switch (k) {
+      case 'count': return <CountEd g={g} done={done} />;
       case 'head': return <HeadEd g={g} done={done} />;
       case 'sown': return cut ? <TakenEd g={g} done={done} /> : <SownEd g={g} done={done} />;
       case 'strat': return <StratEd g={g} done={done} />;
@@ -116,6 +117,7 @@ export function GroupCard({ g, s }: { g: Grp; s: GStats }) {
         <i style={{ width: `${Math.min(100, s.pct || 0)}%` }} />
         <i className="al" style={{ width: `${g.sown && s.alive != null ? Math.min(100, (s.alive / g.sown) * 100) : 0}%` }} />
       </div>
+      {open === 'count' && editor('count')}
       <dl>
         {rows.map(([k, label, v, linky]) => k && open === k ? (
           <dd key={label} className="edrow">{editor(k)}</dd>
@@ -135,8 +137,9 @@ export function GroupCard({ g, s }: { g: Grp; s: GStats }) {
       ))}
       {openAdd ? editor(open!) : <Adds items={adds} onAdd={(k) => setOpen(k as Key)} />}
       <div className="row grpacts">
-        {can && <button className="small pri" onClick={() => openDialog({ type: 'log', about: 'g:' + g.id })}>Log count</button>}
+        {can && open !== 'count' && <button className="small pri" onClick={edit('count')}>Log count</button>}
         <Menu items={[
+          can && { label: 'Log with notes or photos', onClick: () => openDialog({ type: 'log', about: 'g:' + g.id }) },
           can && { label: 'Rename, colour, control', onClick: edit('head') },
           st.canEdit && { label: g.stock ? 'Change inventory move' : 'Move to inventory', onClick: () => openDialog({ type: 'tostock', groupId: g.id }) },
           { label: 'Family tree', href: treeHref('grp', g.id) },
@@ -144,6 +147,63 @@ export function GroupCard({ g, s }: { g: Grp; s: GStats }) {
         ]} />
       </div>
     </article>
+  );
+}
+
+/** The group's running totals as of the latest entry: what a new count starts from. */
+function lastTotals(g: Grp) {
+  let sprouted: number | null = null, alive: number | null = null;
+  for (const l of logsOf(g.exp)) {
+    const c = l.counts?.[g.id];
+    if (c?.g != null) sprouted = c.g;
+    if (c?.a != null) alive = c.a;
+  }
+  return { sprouted, alive };
+}
+
+/**
+ * A count without the full log form: totals to date for this group, starting from the last ones. More sprouted
+ * moves alive up with it until alive is changed by hand. A second count on the same day updates that day's entry
+ * for this group instead of adding another.
+ */
+function CountEd({ g, done }: Ed) {
+  const cut = isCut(g);
+  const last = lastTotals(g);
+  const [date, setDate] = useState(today());
+  const [sprouted, setSprouted] = useState(iv(last.sprouted ?? 0));
+  const [alive, setAlive] = useState(iv(last.alive ?? last.sprouted ?? 0));
+  const [aliveSet, setAliveSet] = useState(false);
+  const changeSprouted = (v: string) => {
+    setSprouted(v);
+    const n = num(v), was = num(sprouted), a = num(alive);
+    if (!aliveSet && n != null && was != null && a != null) setAlive(String(Math.max(0, a + n - was)));
+  };
+  const save = () => {
+    const sg = num(sprouted), sa = num(alive);
+    if (sg == null && sa == null) return 'Enter a count.';
+    if ((sg ?? 0) < 0 || (sa ?? 0) < 0) return 'Counts cannot be negative.';
+    if (g.sown != null && sg != null && sg > g.sown) return `That's more than the ${g.sown} ${cut ? 'taken' : 'sown'}.`;
+    const c = { ...(sg != null && { g: sg }), ...(sa != null && { a: sa }) };
+    const now = stamp();
+    const same = logsOf(g.exp).find((l) => l.date === date && l.grp === g.id && !l.plant);
+    const doc: Log = same
+      ? { ...same, counts: { ...same.counts, [g.id]: c }, updatedAt: now }
+      : { id: uid(), exp: g.exp, date, grp: g.id, plant: null, counts: { [g.id]: c }, env: {}, note: '', photos: [], createdAt: now, updatedAt: now };
+    put('log', doc).catch((err) => toast(errText(err)));
+    done();
+  };
+  return (
+    <EdForm title={cut ? 'Rooted so far' : 'Sprouted so far'} onCancel={done} onSave={save}
+      extra={<input type="date" aria-label="Date" className="cdate" value={date} onChange={(ev) => setDate(ev.target.value)} />}>
+      <div className="two">
+        <Stepper label={cut ? 'Rooted' : 'Sprouted'} value={sprouted} placeholder="" onChange={changeSprouted} />
+        <Stepper label="Alive" value={alive} placeholder="" onChange={(v) => { setAlive(v); setAliveSet(true); }} />
+      </div>
+      <p className="hint">
+        Totals to date{g.sown ? `, of ${g.sown} ${cut ? 'cuttings' : 'seeds'}` : ''}.
+        {last.sprouted != null ? ` Last count: ${last.sprouted} ${cut ? 'rooted' : 'sprouted'}${last.alive != null ? `, ${last.alive} alive` : ''}.` : ''}
+      </p>
+    </EdForm>
   );
 }
 

@@ -79,11 +79,13 @@ export interface MenuItem {
 }
 
 /** A "⋯" button that opens a short list of the less-used actions. Closes on a pick, a click outside or Esc. */
-export function Menu({ items, label = 'More actions', text = '⋯', className = 'small ghost' }: {
+export function Menu({ items, label = 'More actions', text = '⋯', className = 'small ghost', up }: {
   items: (MenuItem | false | null | undefined)[];
   label?: string;
   text?: string;
   className?: string;
+  /** Open above the button, e.g. in a dialog's footer. */
+  up?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -110,7 +112,7 @@ export function Menu({ items, label = 'More actions', text = '⋯', className = 
   const list = items.filter(Boolean) as MenuItem[];
   if (!list.length) return null;
   return (
-    <div className="menu" ref={ref}>
+    <div className={`menu${up ? ' up' : ''}`} ref={ref}>
       <button type="button" className={className} aria-label={text === '⋯' ? label : undefined} aria-expanded={open}
         onClick={() => setOpen(!open)}>
         {text}
@@ -137,3 +139,19 @@ export function Menu({ items, label = 'More actions', text = '⋯', className = 
   );
 }
 
+/**
+ * Which optional fields a form shows: those that start with a value, plus any the "+ Field" links reveal. A field
+ * stays shown once it is, even if it is emptied, so it doesn't vanish while being typed in. Each field's wrapper
+ * carries data-f="key", so a revealed field gets the focus.
+ */
+export function useReveal(init: Record<string, unknown>) {
+  const [on, setOn] = useState(() => new Set(Object.entries(init).filter(([, v]) => v != null && v !== '' && v !== false).map(([k]) => k)));
+  const show = (k: string, focus = true) => {
+    setOn((o) => (o.has(k) ? o : new Set(o).add(k)));
+    if (focus) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-f="${k}"] :is(input,select,textarea)`)?.focus());
+  };
+  const has = (k: string) => on.has(k);
+  /** "+ Field" items for those not shown yet, in the order given. */
+  const missing = (defs: [string, string][]) => defs.filter(([k]) => !on.has(k));
+  return { has, show, missing };
+}

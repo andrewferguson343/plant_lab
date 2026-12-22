@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { api, errText, type ApiError } from '../lib/api';
 import { closeDialog, convertShown, curId, fromC, put, S, setUnit, toC, unit, type Dialog } from '../lib/store';
-import { col, grpsOf, isCut, logsOf, plantsOf } from '../lib/selectors';
+import { col, envText, grpsOf, isCut, logsOf, plantsOf } from '../lib/selectors';
 import type { Count, Env, Log } from '../lib/types';
-import { iv, num, stamp, today, uid } from '../lib/util';
+import { fd, iv, num, stamp, today, uid } from '../lib/util';
 import { Modal, Stepper } from '../components/ui';
 
 interface NewFile {
@@ -60,6 +60,13 @@ export function LogDialog({ d }: { d: Extract<Dialog, { type: 'log' }> }) {
     Object.fromEntries(all.map((g) => [g.id, { g: iv(edit?.counts?.[g.id]?.g), a: iv(edit?.counts?.[g.id]?.a) }])));
   const v: Env = l.env || {};
   const [env, setEnv] = useState({ t: iv(v.t != null ? fromC(v.t) : null), rh: iv(v.rh), light: iv(v.light), moist: v.moist || '' });
+  // conditions stay folded unless this entry has some; the last ones can be copied in with one tap
+  const [envOpen, setEnvOpen] = useState(() => !!v && Object.keys(v).length > 0);
+  const lastEnv = [...logsOf(cur)].reverse().find((x) => x.id !== edit?.id && x.env && Object.keys(x.env).length);
+  const copyEnv = (x: Env) => {
+    setEnv({ t: iv(x.t != null ? fromC(x.t) : null), rh: iv(x.rh), light: iv(x.light), moist: x.moist || '' });
+    setEnvOpen(true);
+  };
   const [note, setNote] = useState(l.note || '');
   const [keepPhotos, setKeepPhotos] = useState<string[]>([...(l.photos || [])]);
   const [newFiles, setNewFiles] = useState<NewFile[]>([]);
@@ -178,23 +185,6 @@ export function LogDialog({ d }: { d: Extract<Dialog, { type: 'log' }> }) {
             </div>
           </fieldset>
         )}
-        <fieldset>
-          <legend>Environment{' '}
-            <select aria-label="Temperature unit" value={unit} onChange={(ev) => changeUnit(ev.target.value as 'F' | 'C')}>
-              <option value="F">°F</option><option value="C">°C</option>
-            </select>
-          </legend>
-          <div className="four">
-            <label>Temp (°{unit})<input type="number" step="0.1" inputMode="decimal" value={env.t} onChange={(ev) => setEnv({ ...env, t: ev.target.value })} /></label>
-            <label>Humidity %<input type="number" min={0} max={100} inputMode="numeric" value={env.rh} onChange={(ev) => setEnv({ ...env, rh: ev.target.value })} /></label>
-            <label>Light h/day<input type="number" min={0} max={24} step="0.5" inputMode="decimal" value={env.light} onChange={(ev) => setEnv({ ...env, light: ev.target.value })} /></label>
-            <label>Moisture
-              <select value={env.moist} onChange={(ev) => setEnv({ ...env, moist: ev.target.value })}>
-                <option value="" /><option value="dry">Dry</option><option value="moist">Moist</option><option value="wet">Wet</option><option value="soaked">Soaked</option>
-              </select>
-            </label>
-          </div>
-        </fieldset>
         <label>Notes<textarea rows={3} value={note} onChange={(ev) => setNote(ev.target.value)} /></label>
         <div style={{ display: 'grid', gap: 8 }}>
           <span className="hint" style={{ fontWeight: 600, fontSize: 14 }}>Photos</span>
@@ -221,6 +211,35 @@ export function LogDialog({ d }: { d: Extract<Dialog, { type: 'log' }> }) {
             }} />
           </label>
         </div>
+        {envOpen ? (
+          <fieldset>
+            <legend>Conditions{' '}
+              <select aria-label="Temperature unit" value={unit} onChange={(ev) => changeUnit(ev.target.value as 'F' | 'C')}>
+                <option value="F">°F</option><option value="C">°C</option>
+              </select>
+            </legend>
+            <div className="four">
+              <label>Temp (°{unit})<input type="number" step="0.1" inputMode="decimal" value={env.t} onChange={(ev) => setEnv({ ...env, t: ev.target.value })} /></label>
+              <label>Humidity %<input type="number" min={0} max={100} inputMode="numeric" value={env.rh} onChange={(ev) => setEnv({ ...env, rh: ev.target.value })} /></label>
+              <label>Light h/day<input type="number" min={0} max={24} step="0.5" inputMode="decimal" value={env.light} onChange={(ev) => setEnv({ ...env, light: ev.target.value })} /></label>
+              <label>Moisture
+                <select value={env.moist} onChange={(ev) => setEnv({ ...env, moist: ev.target.value })}>
+                  <option value="" /><option value="dry">Dry</option><option value="moist">Moist</option><option value="wet">Wet</option><option value="soaked">Soaked</option>
+                </select>
+              </label>
+            </div>
+          </fieldset>
+        ) : (
+          <div className="envrow">
+            <span className="hint" style={{ fontWeight: 600, fontSize: 14 }}>Conditions</span>
+            {lastEnv && (
+              <button type="button" className="small" onClick={() => copyEnv(lastEnv.env)}>
+                Same as {fd(lastEnv.date)}: {envText(lastEnv.env)}
+              </button>
+            )}
+            <button type="button" className="small ghost" onClick={() => setEnvOpen(true)}>{lastEnv ? 'Different' : 'Record conditions'}</button>
+          </div>
+        )}
         {err && <p className="err">{err}</p>}
         <footer>
           <button type="button" onClick={close}>Cancel</button>

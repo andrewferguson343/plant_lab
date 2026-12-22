@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { deleteLot, parIn } from '../lib/actions';
 import { errText } from '../lib/api';
 import { closeDialog, fromC, loadLots, loadPicks, put, S, sciFor, toast, toC, unit, type Dialog } from '../lib/store';
@@ -7,6 +7,7 @@ import type { Lot } from '../lib/types';
 import { fdy, iv, num, r1, stamp, today, uid } from '../lib/util';
 import { treeHref } from '../components/TreeView';
 import { Modal, PlantPicks } from '../components/ui';
+import { Adds, Menu, useReveal } from '../components/Inline';
 import { Suggest } from '../components/Suggest';
 
 export function LotDialog({ d }: { d: Extract<Dialog, { type: 'lot' }> }) {
@@ -41,7 +42,14 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
   const setCommon = (species: string) => {
     const known = sciFor(species);
     set(f.sciAuto || !f.sci.trim() ? { species, sci: known, sciAuto: !!known } : { species });
+    if (known) rv.show('sci', false);
   };
+  // only what's filled in shows; the rest is a "+ Field" away
+  const rv = useReveal({
+    sci: l.sci, pelleted: l.pelleted, low: l.low, storage: l.storage, source: l.srcType || l.source, code: l.code || l.year,
+    acquired: edit && l.acquired, germ: l.germ ?? l.germOn, strat: l.strat && l.strat.method !== 'none', par: l.p1 || l.p2, notes: l.notes,
+  });
+  const F = (k: string, node: ReactNode) => (rv.has(k) ? <div data-f={k} className="fgrid">{node}</div> : null);
   useEffect(() => {
     loadPicks(pickLabel);
   }, []);
@@ -67,10 +75,9 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
         <h2>{edit ? 'Edit seed lot' : 'New seed lot'}</h2>
         <div className="two">
           <label>Common name<input list="sug-species" autoComplete="off" required maxLength={200} value={f.species} onChange={(ev) => setCommon(ev.target.value)} /></label>
-          <label>Scientific name<input className="sci" list="sug-sci" autoComplete="off" maxLength={200} value={f.sci} onChange={(ev) => set({ sci: ev.target.value, sciAuto: false })} /></label>
+          <label>Variety<input list="sug-variety" autoComplete="off" maxLength={200} value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
         </div>
-        <label>Variety<input list="sug-variety" autoComplete="off" maxLength={200} value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
-        <label className="chk"><input type="checkbox" checked={f.pelleted} onChange={(ev) => set({ pelleted: ev.target.checked })} /> Pelleted seed</label>
+        {F('sci', <label>Scientific name<input className="sci" list="sug-sci" autoComplete="off" maxLength={200} value={f.sci} onChange={(ev) => set({ sci: ev.target.value, sciAuto: false })} /></label>)}
         <div className="two">
           <label>On hand<input type="number" min={0} step="any" required inputMode="decimal" value={f.qty} onChange={(ev) => set({ qty: ev.target.value })} /></label>
           <label>Counted in
@@ -80,61 +87,77 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
             </select>
           </label>
         </div>
-        <p className="hint" style={{ marginTop: -6 }}>
-          {f.unit === 'seeds'
-            ? 'Sowing from this lot in a plant group takes the seeds off automatically. Change this number after a recount.'
-            : 'Only lots counted in seeds go down by themselves when sown; update this one by hand.'}
-        </p>
-        <div className="two">
-          <label>Warn at or below<input type="number" min={0} step="any" inputMode="decimal" value={f.low} onChange={(ev) => set({ low: ev.target.value })} /></label>
-          <label>Storage<input list="sug-storage" autoComplete="off" maxLength={200} value={f.storage} onChange={(ev) => set({ storage: ev.target.value })} /></label>
-        </div>
-        <div className="two">
-          <label>Source
-            <select value={f.srcType} onChange={(ev) => set({ srcType: ev.target.value })}>
-              <option value="">Not set</option><option value="purchased">Purchased</option><option value="saved">Saved myself</option>
-              <option value="trade">Trade or gift</option><option value="wild">Wild-collected</option><option value="other">Other</option>
-            </select>
-          </label>
-          <label>Supplier or where from<input list="sug-suppliers" autoComplete="off" maxLength={200} value={f.source} onChange={(ev) => set({ source: ev.target.value })} /></label>
-        </div>
-        <div className="two">
-          <label>Lot code<input maxLength={60} value={f.code} onChange={(ev) => set({ code: ev.target.value })} /></label>
-          <label>Harvest year<input type="number" min={1900} max={2200} inputMode="numeric" value={f.year} onChange={(ev) => set({ year: ev.target.value })} /></label>
-        </div>
-        <div className="two">
-          <label>Acquired<input type="date" value={f.acquired} onChange={(ev) => set({ acquired: ev.target.value })} /></label>
-          <span />
-        </div>
-        <fieldset>
-          <legend>Germination test</legend>
+        {(edit || f.unit !== 'seeds') && (
+          <p className="hint" style={{ marginTop: -6 }}>
+            {f.unit === 'seeds'
+              ? 'Sowing from this lot takes the seeds off by itself. Change this number after a recount.'
+              : 'Only lots counted in seeds go down by themselves when sown; update this one by hand.'}
+          </p>
+        )}
+        {F('pelleted', <label className="chk"><input type="checkbox" checked={f.pelleted} onChange={(ev) => set({ pelleted: ev.target.checked })} /> Pelleted seed</label>)}
+        {F('source', (
           <div className="two">
-            <label>Result (%)<input type="number" min={0} max={100} step="0.1" inputMode="decimal" value={f.germ} onChange={(ev) => set({ germ: ev.target.value })} /></label>
-            <label>Tested on<input type="date" value={f.germOn} onChange={(ev) => set({ germOn: ev.target.value })} /></label>
+            <label>Source
+              <select value={f.srcType} onChange={(ev) => set({ srcType: ev.target.value })}>
+                <option value="">Not set</option><option value="purchased">Purchased</option><option value="saved">Saved myself</option>
+                <option value="trade">Trade or gift</option><option value="wild">Wild-collected</option><option value="other">Other</option>
+              </select>
+            </label>
+            <label>Supplier or where from<input list="sug-suppliers" autoComplete="off" maxLength={200} value={f.source} onChange={(ev) => set({ source: ev.target.value })} /></label>
           </div>
-        </fieldset>
-        <fieldset>
-          <legend>Recommended stratification</legend>
+        ))}
+        {F('code', (
           <div className="two">
-            <label>Method<select value={f.method} onChange={(ev) => set({ method: ev.target.value })}>{Object.entries(METHOD).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-            <label>Length (days)<input type="number" min={0} inputMode="numeric" value={f.sDays} onChange={(ev) => set({ sDays: ev.target.value })} /></label>
+            <label>Lot code<input maxLength={60} value={f.code} onChange={(ev) => set({ code: ev.target.value })} /></label>
+            <label>Harvest year<input type="number" min={1900} max={2200} inputMode="numeric" value={f.year} onChange={(ev) => set({ year: ev.target.value })} /></label>
           </div>
-          <div className="two">
-            <label>Temperature (°{unit})<input type="number" step="0.1" inputMode="decimal" value={f.sTemp} onChange={(ev) => set({ sTemp: ev.target.value })} /></label>
-            <span />
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>Parents, if this lot is from a cross</legend>
-          <div className="two">
-            <label>Parent 1 (seed)<input list="plantPicks" autoComplete="off" value={f.p1} onChange={(ev) => set({ p1: ev.target.value })} /></label>
-            <label>Parent 2 (pollen)<input list="plantPicks" autoComplete="off" value={f.p2} onChange={(ev) => set({ p2: ev.target.value })} /></label>
-          </div>
-        </fieldset>
+        ))}
+        {F('acquired', <label>Acquired<input type="date" value={f.acquired} onChange={(ev) => set({ acquired: ev.target.value })} /></label>)}
+        {F('storage', <label>Storage<input list="sug-storage" autoComplete="off" maxLength={200} value={f.storage} onChange={(ev) => set({ storage: ev.target.value })} /></label>)}
+        {F('low', <label>Warn when down to<input type="number" min={0} step="any" inputMode="decimal" value={f.low} onChange={(ev) => set({ low: ev.target.value })} /></label>)}
+        {F('germ', (
+          <fieldset>
+            <legend>Germination test</legend>
+            <div className="two">
+              <label>Result (%)<input type="number" min={0} max={100} step="0.1" inputMode="decimal" value={f.germ} onChange={(ev) => set({ germ: ev.target.value })} /></label>
+              <label>Tested on<input type="date" value={f.germOn} onChange={(ev) => set({ germOn: ev.target.value })} /></label>
+            </div>
+          </fieldset>
+        ))}
+        {F('strat', (
+          <fieldset>
+            <legend>Recommended stratification</legend>
+            <div className="two">
+              <label>Method<select value={f.method} onChange={(ev) => set({ method: ev.target.value })}>{Object.entries(METHOD).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+              <label>Length (days)<input type="number" min={0} inputMode="numeric" value={f.sDays} onChange={(ev) => set({ sDays: ev.target.value })} /></label>
+            </div>
+            <div className="two">
+              <label>Temperature (°{unit})<input type="number" step="0.1" inputMode="decimal" value={f.sTemp} onChange={(ev) => set({ sTemp: ev.target.value })} /></label>
+              <span />
+            </div>
+          </fieldset>
+        ))}
+        {F('par', (
+          <fieldset>
+            <legend>Parents, if this lot is from a cross</legend>
+            <div className="two">
+              <label>Parent 1 (seed)<input list="plantPicks" autoComplete="off" value={f.p1} onChange={(ev) => set({ p1: ev.target.value })} /></label>
+              <label>Parent 2 (pollen)<input list="plantPicks" autoComplete="off" value={f.p2} onChange={(ev) => set({ p2: ev.target.value })} /></label>
+            </div>
+          </fieldset>
+        ))}
+        {F('notes', <label>Notes<textarea rows={2} value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} /></label>)}
+        <Adds onAdd={(k) => {
+          // stratification starts from cold-moist rather than "None"
+          if (k === 'strat' && f.method === 'none') set({ method: 'cold-moist' });
+          rv.show(k);
+        }} items={rv.missing([
+          ['source', 'Source'], ['code', 'Lot code and year'], ['acquired', 'Acquired date'], ['storage', 'Storage'], ['low', 'Low-stock warning'],
+          ['germ', 'Germination test'], ['strat', 'Stratification'], ['par', 'Parents'], ['sci', 'Scientific name'], ['pelleted', 'Pelleted'], ['notes', 'Notes'],
+        ])} />
         <PlantPicks />
         <Suggest species={f.species} />
-        <label>Notes<textarea rows={2} value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} /></label>
-        <label className="chk"><input type="checkbox" checked={f.archived} onChange={(ev) => set({ archived: ev.target.checked })} /> Archived: used up or discarded, history kept</label>
+        {edit && <label className="chk"><input type="checkbox" checked={f.archived} onChange={(ev) => set({ archived: ev.target.checked })} /> Archived: used up or discarded, history kept</label>}
         {uses.length > 0 && (
           <div>
             <h3 className="usesh">Sown from this lot</h3>
@@ -154,8 +177,10 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
           </div>
         )}
         <footer>
-          {edit && <button type="button" className="ghost" onClick={() => { close(); location.hash = treeHref('lot', edit.id); }}>Family tree</button>}
-          {edit && <button type="button" className="ghost danger" onClick={() => { close(); deleteLot(edit); }}>Delete lot</button>}
+          {edit && <Menu up items={[
+            { label: 'Family tree', onClick: () => { close(); location.hash = treeHref('lot', edit.id); } },
+            { label: 'Delete lot', danger: true, onClick: () => { close(); deleteLot(edit); } },
+          ]} />}
           <button type="button" onClick={close}>Cancel</button>
           <button className="pri" type="submit">Save</button>
         </footer>

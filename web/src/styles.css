@@ -51,7 +51,7 @@ legend select{min-height:32px;padding:2px 8px;width:auto;font-size:14px}
 .nav a{color:var(--band-mut);text-decoration:none;font-weight:600;min-height:40px;display:inline-flex;align-items:center;padding:0 12px;border-radius:8px}
 .nav a:hover{color:#fff}
 .nav a[aria-current=page]{color:#fff;background:#ffffff1a}
-@media(max-width:600px){.nav a{padding:0 7px;font-size:14px}}
+
 .xt button.link{font-weight:700;color:inherit;padding:0;min-height:0;text-align:start;font-size:inherit}
 .xt button.link:hover{text-decoration:underline}
 .uses{list-style:none;padding:0;margin:0;display:grid;gap:6px;font-size:14px}
@@ -298,3 +298,33 @@ select.pillsel option{color:#13201a;background:#fff}
 .unitin input{flex:1;border-radius:8px 0 0 8px;color:var(--ink);font-weight:400}
 .unitin select{flex:none;width:auto;min-width:68px;border-radius:0 8px 8px 0;border-left:0;color:var(--ink);font-weight:400}
 
+/* header: icons only show on phones, where the nav is a bottom tab bar */
+.nav .ni,.top .bi,.top .short{display:none}
+.nav a{position:relative}
+@media(max-width:600px){
+  .top{flex-wrap:nowrap;gap:8px;padding-block:8px}
+  .brand{font-size:18px}
+  .synct{display:none}
+  .sync::before{width:10px;height:10px}
+  .top .long{display:none}
+  .top .short{display:inline}
+  .top .bi{display:block;width:20px;height:20px}
+  .top button.ghost{padding:0 10px}
+  .top button.pri{padding:0 14px}
+  .nav{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;
+    background:var(--band);border-top:1px solid #ffffff24;padding:4px 4px max(4px,env(safe-area-inset-bottom,0px))}
+  .nav a{flex-direction:column;justify-content:center;gap:2px;min-height:54px;padding:0;font-size:11px;font-weight:600;border-radius:10px}
+  .nav a[aria-current=page]{background:transparent;color:var(--leaf)}
+  .nav .ni{display:block;width:24px;height:24px}
+  .nav .badge{position:absolute;top:2px;left:calc(50% + 6px);margin:0;min-width:18px;height:18px;line-height:18px;font-size:11px;padding:0 5px}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  .toast{bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+}
+.menu.up ul{top:auto;bottom:calc(100% + 4px)}
+dialog footer .menu{margin-right:auto}
+dialog footer .menu + .danger{margin-right:0}
+dialog .adds{margin-top:-2px}
+.envrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.envrow button{font-weight:500}
+input.cdate{width:auto;min-height:36px;padding:4px 8px;font-size:14px;margin-left:auto}
+.fgrid{display:grid;gap:12px}
