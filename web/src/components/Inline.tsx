@@ -113,7 +113,7 @@ export function Menu({ items, label = 'More actions', text = '⋯', className = 
   if (!list.length) return null;
   return (
     <div className={`menu${up ? ' up' : ''}`} ref={ref}>
-      <button type="button" className={className} aria-label={text === '⋯' ? label : undefined} aria-expanded={open}
+      <button type="button" className={className} aria-label={text.length <= 2 ? label : undefined} aria-expanded={open}
         onClick={() => setOpen(!open)}>
         {text}
       </button>

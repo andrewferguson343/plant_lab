@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import dev.plantlab.user.Me;
 
 @RestController
 @RequestMapping("/api/experiments")
@@ -32,40 +33,40 @@ class ExperimentController {
 	}
 
 	@GetMapping
-	List<Experiment> list() {
-		return experiments.list();
+	List<Experiment> list(Me me) {
+		return experiments.list(me.id());
 	}
 
 	@GetMapping("/{id}")
-	Experiment get(@PathVariable UUID id) {
-		return experiments.find(id).orElseThrow(() -> ApiException.notFound("Experiment"));
+	Experiment get(Me me, @PathVariable UUID id) {
+		return experiments.find(me.id(), id).orElseThrow(() -> ApiException.notFound("Experiment"));
 	}
 
 	/** Create or replace. The client picks the id, so retries and undo are safe. */
 	@PutMapping("/{id}")
-	Experiment put(@PathVariable UUID id, @Valid @RequestBody ExperimentInput body,
+	Experiment put(Me me, @PathVariable UUID id, @Valid @RequestBody ExperimentInput body,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		return experiments.upsert(id, body, source);
+		return experiments.upsert(me.id(), id, body, source);
 	}
 
 	/** Makes the grow read-only, keeping all its data. */
 	@PostMapping("/{id}/archive")
-	Experiment archive(@PathVariable UUID id,
+	Experiment archive(Me me, @PathVariable UUID id,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		return experiments.setArchived(id, true, source);
+		return experiments.setArchived(me.id(), id, true, source);
 	}
 
 	@PostMapping("/{id}/unarchive")
-	Experiment unarchive(@PathVariable UUID id,
+	Experiment unarchive(Me me, @PathVariable UUID id,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		return experiments.setArchived(id, false, source);
+		return experiments.setArchived(me.id(), id, false, source);
 	}
 
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void delete(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean keepPlants,
+	void delete(Me me, @PathVariable UUID id, @RequestParam(defaultValue = "false") boolean keepPlants,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		experiments.delete(id, keepPlants, source);
+		experiments.delete(me.id(), id, keepPlants, source);
 	}
 
 }

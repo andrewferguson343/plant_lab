@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import dev.plantlab.common.ApiException;
+import dev.plantlab.common.Owned;
 import dev.plantlab.common.Rows;
 import dev.plantlab.events.ChangeEvent;
 import dev.plantlab.group.ParentResolver;
@@ -31,9 +32,10 @@ public class SeedLotService {
 			       p2.tag AS parent2_tag, p2.experiment_id AS parent2_experiment_id
 			FROM seed_lot l
 			LEFT JOIN (SELECT seed_lot_id, sum(seeds) AS seeds_used, count(*) AS times_used
-			           FROM seed_use GROUP BY seed_lot_id) u ON u.seed_lot_id = l.id
+			           FROM seed_use WHERE owner_id = :owner GROUP BY seed_lot_id) u ON u.seed_lot_id = l.id
 			LEFT JOIN plant p1 ON p1.id = l.parent1_plant_id
 			LEFT JOIN plant p2 ON p2.id = l.parent2_plant_id
+			WHERE l.owner_id = :owner
 			""";
 
 	private final JdbcClient jdbc;
@@ -48,17 +50,18 @@ public class SeedLotService {
 		this.events = events;
 	}
 
-	public List<SeedLot> list() {
-		return load(SELECT + " ORDER BY l.species, l.variety NULLS FIRST, l.created_at", null);
+	public List<SeedLot> list(UUID owner) {
+		return load(owner, SELECT + " ORDER BY l.species, l.variety NULLS FIRST, l.created_at", null);
 	}
 
-	public Optional<SeedLot> find(UUID id) {
-		return load(SELECT + " WHERE l.id = :id", id).stream().findFirst();
+	public Optional<SeedLot> find(UUID owner, UUID id) {
+		return load(owner, SELECT + " AND l.id = :id", id).stream().findFirst();
 	}
 
-	public void requireExists(UUID id) {
-		boolean exists = jdbc.sql("SELECT EXISTS (SELECT 1 FROM seed_lot WHERE id = :id)")
+	public void requireExists(UUID owner, UUID id) {
+		boolean exists = jdbc.sql("SELECT EXISTS (SELECT 1 FROM seed_lot WHERE id = :id AND owner_id = :owner)")
 			.param("id", id)
+			.param("owner", owner)
 			.query(Boolean.class)
 			.single();
 		if (!exists) {
@@ -66,22 +69,23 @@ public class SeedLotService {
 		}
 	}
 
-	private List<SeedLot> load(String sql, UUID id) {
+	private List<SeedLot> load(UUID owner, String sql, UUID id) {
 		Map<UUID, List<SeedUse>> uses = new HashMap<>();
 		jdbc.sql("""
-				SELECT u.*, EXISTS (SELECT 1 FROM treatment_group g WHERE g.id = u.group_id) AS group_exists
+				SELECT u.*, EXISTS (SELECT 1 FROM treatment_group g WHERE g.id = u.group_id AND g.owner_id = u.owner_id) AS group_exists
 				FROM seed_use u
-				WHERE (CAST(:id AS uuid) IS NULL OR u.seed_lot_id = :id)
+				WHERE u.owner_id = :owner AND (CAST(:id AS uuid) IS NULL OR u.seed_lot_id = :id)
 				ORDER BY u.sown_on DESC NULLS LAST, u.updated_at DESC
 				""")
 			.param("id", id, Types.OTHER)
+			.param("owner", owner)
 			.query(rs -> {
 				uses.computeIfAbsent(Rows.uuid(rs, "seed_lot_id"), k -> new ArrayList<>())
 					.add(new SeedUse(Rows.uuid(rs, "group_id"), Rows.uuid(rs, "experiment_id"),
 							rs.getString("experiment_name"), rs.getString("group_name"), rs.getInt("seeds"),
 							Rows.date(rs, "sown_on"), rs.getBoolean("group_exists")));
 			});
-		var spec = jdbc.sql(sql);
+		var spec = jdbc.sql(sql).param("owner", owner);
 		if (id != null) {
 			spec = spec.param("id", id);
 		}
@@ -102,22 +106,24 @@ public class SeedLotService {
 	}
 
 	@Transactional
-	public SeedLot upsert(UUID id, SeedLotInput in, String source) {
-		ParentResolver.Resolved p1 = parents.resolve(in.parent1(), "Parent 1");
-		ParentResolver.Resolved p2 = parents.resolve(in.parent2(), "Parent 2");
+	public SeedLot upsert(UUID owner, UUID id, SeedLotInput in, String source) {
+		Owned.requireOwnOrNew(jdbc, owner, "seed_lot", id, "Seed lot");
+		ParentResolver.Resolved p1 = parents.resolve(owner, in.parent1(), "Parent 1");
+		ParentResolver.Resolved p2 = parents.resolve(owner, in.parent2(), "Parent 2");
 		// The user gives what is on hand now; for seed counts, store the lot's total so sowings subtract.
 		double sown = "seeds".equals(in.unit())
-				? jdbc.sql("SELECT coalesce(sum(seeds), 0) FROM seed_use WHERE seed_lot_id = :id")
+				? jdbc.sql("SELECT coalesce(sum(seeds), 0) FROM seed_use WHERE seed_lot_id = :id AND owner_id = :owner")
 					.param("id", id)
+					.param("owner", owner)
 					.query(Long.class)
 					.single()
 				: 0;
 		Stratification s = in.stratification();
-		jdbc.sql("""
-				INSERT INTO seed_lot (id, species, scientific_name, variety, source_type, source, lot_code, acquired_on, harvest_year,
+		int rows = jdbc.sql("""
+				INSERT INTO seed_lot (id, owner_id, species, scientific_name, variety, source_type, source, lot_code, acquired_on, harvest_year,
 				  quantity, unit, low_stock_at, germ_test_pct, germ_tested_on, strat_method, strat_days, strat_temp_c,
 				  storage, parent1_plant_id, parent1_name, parent2_plant_id, parent2_name, pelleted, archived, notes)
-				VALUES (:id, :species, :scientific, :variety, :sourceType, :source, :lotCode, :acquiredOn, :harvestYear,
+				VALUES (:id, :owner, :species, :scientific, :variety, :sourceType, :source, :lotCode, :acquiredOn, :harvestYear,
 				  :quantity, :unit, :lowStockAt, :germTestPct, :germTestedOn, :stratMethod, :stratDays, :stratTemp,
 				  :storage, :p1Plant, :p1Name, :p2Plant, :p2Name, :pelleted, :archived, :notes)
 				ON CONFLICT (id) DO UPDATE SET
@@ -130,8 +136,10 @@ public class SeedLotService {
 				  parent1_plant_id = EXCLUDED.parent1_plant_id, parent1_name = EXCLUDED.parent1_name,
 				  parent2_plant_id = EXCLUDED.parent2_plant_id, parent2_name = EXCLUDED.parent2_name,
 				  pelleted = EXCLUDED.pelleted, archived = EXCLUDED.archived, notes = EXCLUDED.notes, updated_at = now()
+				WHERE seed_lot.owner_id = EXCLUDED.owner_id
 				""")
 			.param("id", id)
+			.param("owner", owner)
 			.param("species", in.species().strip())
 			.param("scientific", Rows.text(in.scientificName()), Types.VARCHAR)
 			.param("variety", Rows.text(in.variety()), Types.VARCHAR)
@@ -157,22 +165,26 @@ public class SeedLotService {
 			.param("archived", in.archived())
 			.param("notes", Rows.text(in.notes()), Types.VARCHAR)
 			.update();
+		if (rows == 0) {
+			throw ApiException.notFound("Seed lot");
+		}
 		// Groups sown from the lot carry its names.
 		jdbc.sql("""
 				UPDATE treatment_group g SET species = l.species, scientific_name = l.scientific_name, variety = l.variety
 				FROM seed_lot l
-				WHERE l.id = :id AND g.seed_lot_id = l.id AND g.propagation = 'seed'
+				WHERE l.id = :id AND l.owner_id = :owner AND g.seed_lot_id = l.id AND g.owner_id = l.owner_id
+				  AND g.propagation = 'seed'
 				  AND (g.species, g.scientific_name, g.variety) IS DISTINCT FROM (l.species, l.scientific_name, l.variety)
-				""").param("id", id).update();
-		events.publishEvent(ChangeEvent.upsert("seedlot", id, null, source));
-		return find(id).orElseThrow();
+				""").param("id", id).param("owner", owner).update();
+		events.publishEvent(ChangeEvent.upsert(owner, "seedlot", id, null, source));
+		return find(owner, id).orElseThrow();
 	}
 
 	/** Deletes the lot and its sowing history. Groups sown from it keep their data and lose the link. */
 	@Transactional
-	public void delete(UUID id, String source) {
-		if (jdbc.sql("DELETE FROM seed_lot WHERE id = :id").param("id", id).update() > 0) {
-			events.publishEvent(ChangeEvent.delete("seedlot", id, null, source));
+	public void delete(UUID owner, UUID id, String source) {
+		if (jdbc.sql("DELETE FROM seed_lot WHERE id = :id AND owner_id = :owner").param("id", id).param("owner", owner).update() > 0) {
+			events.publishEvent(ChangeEvent.delete(owner, "seedlot", id, null, source));
 		}
 	}
 

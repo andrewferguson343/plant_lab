@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import dev.plantlab.user.Me;
 
 @RestController
 @RequestMapping("/api")
@@ -31,26 +32,26 @@ class GroupController {
 	}
 
 	@GetMapping("/experiments/{experimentId}/groups")
-	List<TreatmentGroup> list(@PathVariable UUID experimentId) {
-		return groups.listByExperiment(experimentId);
+	List<TreatmentGroup> list(Me me, @PathVariable UUID experimentId) {
+		return groups.listByExperiment(me.id(), experimentId);
 	}
 
 	@GetMapping("/groups/{id}")
-	TreatmentGroup get(@PathVariable UUID id) {
-		return groups.find(id).orElseThrow(() -> ApiException.notFound("Group"));
+	TreatmentGroup get(Me me, @PathVariable UUID id) {
+		return groups.find(me.id(), id).orElseThrow(() -> ApiException.notFound("Group"));
 	}
 
 	@PutMapping("/groups/{id}")
-	TreatmentGroup put(@PathVariable UUID id, @Valid @RequestBody GroupInput body,
+	TreatmentGroup put(Me me, @PathVariable UUID id, @Valid @RequestBody GroupInput body,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		return groups.upsert(id, body, source);
+		return groups.upsert(me.id(), id, body, source);
 	}
 
 	@DeleteMapping("/groups/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void delete(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean keepPlants,
+	void delete(Me me, @PathVariable UUID id, @RequestParam(defaultValue = "false") boolean keepPlants,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		groups.delete(id, keepPlants, source);
+		groups.delete(me.id(), id, keepPlants, source);
 	}
 
 }

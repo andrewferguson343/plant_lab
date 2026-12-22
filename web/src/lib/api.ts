@@ -142,6 +142,6 @@ export async function api<T = J>(method: string, url: string, body?: BodyInit | 
 export function errText(e: unknown) {
   const err = e as Partial<ApiError> | undefined;
   if (!err?.status) return "Couldn't reach the server. Check your connection and try again.";
-  if (err.status === 401) return 'Sign-in expired. Reload the page.';
+  if (err.status === 401) return 'You were signed out. Reload the page to sign in again.';
   return `Couldn't save: ${err.message}`;
 }

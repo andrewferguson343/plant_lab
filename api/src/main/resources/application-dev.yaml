@@ -1,0 +1,4 @@
+# Development (./mvnw spring-boot:run turns this profile on; see the pom).
+plantlab:
+  # Alice (dev sign-in) takes over a dev database from before sign-in existed.
+  owner-email: alice@dev.local

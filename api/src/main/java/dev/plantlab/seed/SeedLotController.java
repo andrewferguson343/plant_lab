@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import dev.plantlab.user.Me;
 
 @RestController
 @RequestMapping("/api/seed-lots")
@@ -30,26 +31,26 @@ class SeedLotController {
 	}
 
 	@GetMapping
-	List<SeedLot> list() {
-		return lots.list();
+	List<SeedLot> list(Me me) {
+		return lots.list(me.id());
 	}
 
 	@GetMapping("/{id}")
-	SeedLot get(@PathVariable UUID id) {
-		return lots.find(id).orElseThrow(() -> ApiException.notFound("Seed lot"));
+	SeedLot get(Me me, @PathVariable UUID id) {
+		return lots.find(me.id(), id).orElseThrow(() -> ApiException.notFound("Seed lot"));
 	}
 
 	@PutMapping("/{id}")
-	SeedLot put(@PathVariable UUID id, @Valid @RequestBody SeedLotInput body,
+	SeedLot put(Me me, @PathVariable UUID id, @Valid @RequestBody SeedLotInput body,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		return lots.upsert(id, body, source);
+		return lots.upsert(me.id(), id, body, source);
 	}
 
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void delete(@PathVariable UUID id,
+	void delete(Me me, @PathVariable UUID id,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		lots.delete(id, source);
+		lots.delete(me.id(), id, source);
 	}
 
 }

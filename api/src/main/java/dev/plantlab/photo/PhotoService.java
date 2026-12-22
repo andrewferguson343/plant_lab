@@ -38,13 +38,14 @@ public class PhotoService {
 		return settings.maxBytes();
 	}
 
-	public PhotoRef store(byte[] data) {
+	public PhotoRef store(UUID owner, byte[] data) {
 		String type = ImageType.sniff(data)
 			.orElseThrow(() -> new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
 					"Only JPEG, PNG, WebP and GIF images are accepted"));
 		UUID id = UUID.randomUUID();
-		jdbc.sql("INSERT INTO photo (id, content_type, size_bytes, data) VALUES (:id, :type, :size, :data)")
+		jdbc.sql("INSERT INTO photo (id, owner_id, content_type, size_bytes, data) VALUES (:id, :owner, :type, :size, :data)")
 			.param("id", id)
+			.param("owner", owner)
 			.param("type", type)
 			.param("size", data.length)
 			.param("data", data)
@@ -52,9 +53,10 @@ public class PhotoService {
 		return new PhotoRef(id, "/api/photos/" + id, data.length, type);
 	}
 
-	public Optional<StoredPhoto> find(UUID id) {
-		return jdbc.sql("SELECT content_type, data FROM photo WHERE id = :id")
+	public Optional<StoredPhoto> find(UUID owner, UUID id) {
+		return jdbc.sql("SELECT content_type, data FROM photo WHERE id = :id AND owner_id = :owner")
 			.param("id", id)
+			.param("owner", owner)
 			.query((rs, n) -> new StoredPhoto(rs.getString("content_type"), rs.getBytes("data")))
 			.optional();
 	}

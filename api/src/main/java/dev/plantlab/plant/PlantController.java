@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import dev.plantlab.user.Me;
 
 @RestController
 @RequestMapping("/api")
@@ -30,31 +31,31 @@ class PlantController {
 	}
 
 	@GetMapping("/experiments/{experimentId}/plants")
-	List<Plant> list(@PathVariable UUID experimentId) {
-		return plants.listByExperiment(experimentId);
+	List<Plant> list(Me me, @PathVariable UUID experimentId) {
+		return plants.listByExperiment(me.id(), experimentId);
 	}
 
 	@GetMapping("/plants")
-	List<Plant> all() {
-		return plants.listAll();
+	List<Plant> all(Me me) {
+		return plants.listAll(me.id());
 	}
 
 	@GetMapping("/plants/{id}")
-	Plant get(@PathVariable UUID id) {
-		return plants.find(id).orElseThrow(() -> ApiException.notFound("Plant"));
+	Plant get(Me me, @PathVariable UUID id) {
+		return plants.find(me.id(), id).orElseThrow(() -> ApiException.notFound("Plant"));
 	}
 
 	@PutMapping("/plants/{id}")
-	Plant put(@PathVariable UUID id, @Valid @RequestBody PlantInput body,
+	Plant put(Me me, @PathVariable UUID id, @Valid @RequestBody PlantInput body,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		return plants.upsert(id, body, source);
+		return plants.upsert(me.id(), id, body, source);
 	}
 
 	@DeleteMapping("/plants/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void delete(@PathVariable UUID id,
+	void delete(Me me, @PathVariable UUID id,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		plants.delete(id, source);
+		plants.delete(me.id(), id, source);
 	}
 
 }

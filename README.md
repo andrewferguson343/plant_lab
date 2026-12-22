@@ -58,8 +58,9 @@ on startup.
 
 `spring-boot:run` also turns on the `dev` profile, and on an empty database that fills in test data
 (`api/src/main/java/dev/plantlab/devseed/DevSeed.java`): seed lots, mother plants, grows in every state,
-inventory and tasks, dated relative to the day it runs. It never touches a database with anything in it, and
-the packaged jar never runs it. To start over from fresh test data:
+inventory and tasks, dated relative to the day it runs, for the dev account Alice, and a small lab for Bob.
+Sign in as either from the sign-in screen (no OAuth keys needed in dev) to see that labs stay apart. It never
+touches a lab with anything in it, and the packaged jar never runs it. To start over from fresh test data:
 
 ```bash
 docker compose -f api/compose.yaml down -v   # wipes the dev database
@@ -92,15 +93,16 @@ fix forward with a new one. Add columns as nullable or with a default so old row
 ## Deploy (home server)
 
 ```bash
-cp .env.example .env     # set POSTGRES_PASSWORD; set PLANTLAB_PASSWORD if reachable beyond your LAN
-                         # PLANTLAB_PUBLIC_READ=true: anyone can view, only changes need the password
+cp .env.example .env     # set POSTGRES_PASSWORD, a Google and/or GitHub OAuth client, PLANTLAB_OWNER_EMAIL
 docker compose up -d --build
 ```
 
 Redeploy after a change: `git pull && docker compose up -d --build api`. Migrations run on boot.
 
-Basic auth over plain HTTP sends the password in the clear. Outside your LAN, put it behind Tailscale
-or a TLS reverse proxy.
+Everyone who signs in gets a private lab of their own; signing up is open. Data from before sign-in
+existed belongs to whoever first signs in with `PLANTLAB_OWNER_EMAIL` (verified by the provider).
+Accounts are never merged by email: Google and GitHub sign-ins with the same address are two labs.
+Sign-in needs HTTPS outside localhost (the providers insist), so put it behind a TLS reverse proxy.
 
 ## Backup and restore
 
@@ -113,8 +115,10 @@ docker compose exec -T db pg_restore -U plantlab -d plantlab --clean < plantlab-
 
 ## API
 
-All writes are idempotent upserts keyed by client-generated UUIDs and need an `X-Client` header
-(CSRF guard). Errors are RFC 9457 problem JSON.
+Everything under `/api/` but `/api/session` needs a signed-in user (session cookie) and answers 401
+otherwise. All of it is that user's lab only: another lab's ids are 404, exactly like missing ones, and
+references between labs are refused (by the database, too). Writes are idempotent upserts keyed by
+client-generated UUIDs and need an `X-Client` header (CSRF guard). Errors are RFC 9457 problem JSON.
 
 | Method | Path | |
 |---|---|---|
@@ -141,8 +145,10 @@ All writes are idempotent upserts keyed by client-generated UUIDs and need an `X
 | GET | `/api/calendar?today=&days=` | tasks, weekly log reminders for running grows, and grow, sowing and stratification dates; overdue first |
 | PUT / DELETE | `/api/tasks/{id}` | a planned task: `title`, `dueOn`, optional `experimentId`, `notes`, `done` |
 | GET | `/api/suggestions` | quick picks for free-text fields (common and scientific names, varieties, media, locations, …) from everything entered so far, plus common → scientific name pairs |
-| GET | `/api/session` | `canEdit`, and `canSignIn` when the lab is public to read and has a password |
-| GET | `/api/sign-in` | always asks for the password, so the browser prompts and then sends it for all of `/api/` |
+| GET | `/api/session` | the signed-in `user` (or null), `canEdit`, and the `signIn` options (links) when signed out |
+| GET | `/oauth2/authorization/{google,github}` | starts signing in with that provider |
+| POST | `/api/logout` | signs out (204) |
+| GET | `/api/dev/login?as=alice\|bob` | dev profile only: signs in as a development account |
 | GET | `/actuator/health` | no auth |
 
 Unattached photos (an entry deleted and not undone) are swept after 24 hours.

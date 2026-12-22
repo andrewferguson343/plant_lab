@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
+import dev.plantlab.user.Me;
 
 @RestController
 class LineageController {
@@ -17,8 +18,8 @@ class LineageController {
 
 	/** Where something came from and what came of it. {@code type}: lot, grp, plant, stock or exp. */
 	@GetMapping("/api/lineage/{type}/{id}")
-	LineageService.Graph get(@PathVariable String type, @PathVariable UUID id) {
-		return lineage.graph(type, id);
+	LineageService.Graph get(Me me, @PathVariable String type, @PathVariable UUID id) {
+		return lineage.graph(me.id(), type, id);
 	}
 
 }

@@ -328,3 +328,10 @@ dialog .adds{margin-top:-2px}
 .envrow button{font-weight:500}
 input.cdate{width:auto;min-height:36px;padding:4px 8px;font-size:14px;margin-left:auto}
 .fgrid{display:grid;gap:12px}
+
+/* sign-in screen and account menu */
+a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:10px;font-weight:600;text-decoration:none}
+.dark a.btn.pri{background:var(--leaf);color:#0a2117}
+.signin-opts{display:grid;gap:10px;width:min(320px,100%)}
+.top .menu button.acct{width:36px;min-height:36px;padding:0;border-radius:50%;border-color:#ffffff40;color:#f2f7ef}
+.top .menu ul{right:0;left:auto}

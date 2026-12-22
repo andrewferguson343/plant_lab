@@ -40,30 +40,41 @@ export const st = {
   everLive: false,
   /** Whether this visitor can change data. Off until the server says otherwise. */
   canEdit: false,
-  /** Whether signing in would let them (the lab is public to read, and has a password). */
-  canSignIn: false,
+  /** checking until the server answers; out shows the sign-in screen. */
+  session: 'checking' as 'checking' | 'out' | 'in',
+  user: null as SessionUser | null,
+  /** Ways to sign in (Google, GitHub; development accounts in dev). */
+  signIn: [] as SignInOption[],
+  /** Couldn't ask the server who is signed in. */
+  sessionErr: false,
 };
+
+export type SessionUser = { id: string; name: string; email: string | null };
+export type SignInOption = { id: string; name: string; url: string };
 
 export async function loadSession() {
   try {
-    const s = await api<{ canEdit: boolean; canSignIn: boolean }>('GET', '/api/session');
+    const s = await api<{ canEdit: boolean; user: SessionUser | null; signIn: SignInOption[] }>('GET', '/api/session');
     st.canEdit = s.canEdit;
-    st.canSignIn = s.canSignIn;
+    st.user = s.user;
+    st.signIn = s.signIn;
+    st.session = s.user ? 'in' : 'out';
+    st.sessionErr = false;
   } catch {
-    /* keep what we had */
+    // keep what we had; the first check retries until the server answers
+    st.sessionErr = true;
   }
   emit();
 }
 
-/** Asks the browser to prompt for the lab password; it then sends it with every /api request. */
-export async function signIn() {
+/** Signs out here (the session is ended on the server) and goes back to the sign-in screen. */
+export async function signOut() {
   try {
-    await api('GET', '/api/sign-in');
+    await api('POST', '/api/logout');
   } catch {
-    /* prompt cancelled or wrong password */
+    /* the reload shows whatever is true */
   }
-  await loadSession();
-  if (!st.canEdit) toast('Not signed in.');
+  location.replace('/');
 }
 
 /* ---------- subscription ---------- */
@@ -461,7 +472,17 @@ export function runUndo() {
 }
 
 /* ---------- live sync and navigation ---------- */
-export function start() {
+/** Finds out who is signed in, then opens their lab. Signed out, nothing else loads: the sign-in screen shows. */
+export async function start() {
+  await loadSession();
+  while (st.session === 'checking') {
+    await new Promise((r) => setTimeout(r, 3000));
+    await loadSession();
+  }
+  if (st.session === 'in') startLab();
+}
+
+function startLab() {
   window.addEventListener('hashchange', () => {
     ui.dialog = null;
     ui.confirm?.resolve(false);
@@ -491,6 +512,7 @@ export function start() {
     emit();
     if (again || !st.loaded.exp) loadAll();
     if (again) {
+      // signed out elsewhere (or the session ran out): back to the sign-in screen
       loadSession();
       loadCalendar();
     }
@@ -542,7 +564,6 @@ export function start() {
       pendingAll = pendingExp = pendingLots = pendingInv = pendingStock = false;
     }, 250);
   }
-  loadSession();
   loadAll();
   loadCalendar();
   // the calendar's "today" moves on at midnight, and the weekly reminders with it

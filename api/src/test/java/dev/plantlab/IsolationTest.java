@@ -30,6 +30,9 @@ class IsolationTest extends ApiTestBase {
 
 	private Lab a;
 
+	@org.springframework.beans.factory.annotation.Autowired
+	private org.springframework.jdbc.core.simple.JdbcClient jdbc;
+
 	@BeforeEach
 	void aliceBuildsALab() throws Exception {
 		String mark = "Mk" + newId().toString().substring(0, 8);
@@ -119,13 +122,14 @@ class IsolationTest extends ApiTestBase {
 		aliceStillHasItAll();
 	}
 
+	/** Deleting is idempotent: someone else's thing, like a missing one, is a 204 that changes nothing. */
 	@Test
 	void bobCannotDeleteAlicesThings() throws Exception {
 		for (String path : List.of("/api/groups/" + a.grp() + "/stock", "/api/stock-moves/" + a.move(),
 				"/api/observations/" + a.obs(), "/api/plants/" + a.plant(), "/api/tasks/" + a.task(),
 				"/api/groups/" + a.grp(), "/api/stock/" + a.stock(), "/api/experiments/" + a.exp(),
 				"/api/seed-lots/" + a.lot())) {
-			deleteJson(path).andExpect(status().isNotFound());
+			deleteJson(path).andExpect(status().isNoContent());
 		}
 		aliceStillHasItAll();
 	}
@@ -172,6 +176,21 @@ class IsolationTest extends ApiTestBase {
 		aliceStillHasItAll();
 	}
 
+	/** The backstop under the service checks: Postgres itself won't link one lab's rows to another's. */
+	@Test
+	void theDatabaseRefusesLinksBetweenLabs() {
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.sql("""
+				INSERT INTO treatment_group (id, owner_id, experiment_id, name, seed_lot_id)
+				VALUES (gen_random_uuid(), :bob, :exp, 'Sneaky', NULL)
+				""").param("bob", bob.id()).param("exp", a.exp()).update())
+			.isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.sql("""
+				INSERT INTO stock_move (id, owner_id, stock_id, moved_on, kind, qty)
+				VALUES (gen_random_uuid(), :bob, :stock, current_date, 'bought', 1)
+				""").param("bob", bob.id()).param("stock", a.stock()).update())
+			.isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+	}
+
 	// ---------- same names ----------
 
 	@Test
@@ -214,7 +233,7 @@ class IsolationTest extends ApiTestBase {
 			.andExpect(jsonPath("$.onHand").value(30.0));
 		getJson("/api/experiments/" + a.exp()).andExpect(status().isOk())
 			.andExpect(jsonPath("$.name").value(a.mark() + " grow"))
-			.andExpect(jsonPath("$.archived").value(false));
+			.andExpect(jsonPath("$.archivedAt").value(org.hamcrest.Matchers.nullValue()));
 		getJson("/api/groups/" + a.grp()).andExpect(status().isOk()).andExpect(jsonPath("$.seedsSown").value(20));
 		getJson("/api/observations/" + a.obs()).andExpect(status().isOk())
 			.andExpect(jsonPath("$.note").value(a.mark() + " note"));

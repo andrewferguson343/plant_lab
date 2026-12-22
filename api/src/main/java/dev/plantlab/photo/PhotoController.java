@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import dev.plantlab.user.Me;
 
 @RestController
 @RequestMapping("/api/photos")
@@ -32,7 +33,7 @@ class PhotoController {
 
 	/** Raw image bytes in the body. The type is detected from the bytes, not the header. */
 	@PostMapping
-	ResponseEntity<PhotoService.PhotoRef> upload(HttpServletRequest request) throws IOException {
+	ResponseEntity<PhotoService.PhotoRef> upload(Me me, HttpServletRequest request) throws IOException {
 		byte[] data;
 		try (InputStream in = request.getInputStream()) {
 			data = in.readNBytes(Math.toIntExact(photos.maxBytes() + 1));
@@ -40,13 +41,13 @@ class PhotoController {
 		if (data.length > photos.maxBytes()) {
 			throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "Photo is larger than " + photos.maxBytes() + " bytes");
 		}
-		PhotoService.PhotoRef ref = photos.store(data);
+		PhotoService.PhotoRef ref = photos.store(me.id(), data);
 		return ResponseEntity.created(URI.create(ref.url())).body(ref);
 	}
 
 	@GetMapping("/{id}")
-	ResponseEntity<byte[]> get(@PathVariable UUID id) {
-		PhotoService.StoredPhoto photo = photos.find(id).orElseThrow(() -> ApiException.notFound("Photo"));
+	ResponseEntity<byte[]> get(Me me, @PathVariable UUID id) {
+		PhotoService.StoredPhoto photo = photos.find(me.id(), id).orElseThrow(() -> ApiException.notFound("Photo"));
 		return ResponseEntity.ok()
 			.contentType(MediaType.parseMediaType(photo.contentType()))
 			.cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePrivate().immutable())

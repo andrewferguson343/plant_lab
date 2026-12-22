@@ -29,7 +29,8 @@ public class ParentResolver {
 		this.jdbc = jdbc;
 	}
 
-	public Resolved resolve(ParentInput in, String which) {
+	/** The parent as given; a plant must be one of this lab's (another lab's is as good as missing). */
+	public Resolved resolve(UUID owner, ParentInput in, String which) {
 		if (in == null) {
 			return Resolved.NONE;
 		}
@@ -37,8 +38,9 @@ public class ParentResolver {
 		if (in.plantId() == null) {
 			return name == null ? Resolved.NONE : new Resolved(null, name);
 		}
-		String tag = jdbc.sql("SELECT tag FROM plant WHERE id = :id")
+		String tag = jdbc.sql("SELECT tag FROM plant WHERE id = :id AND owner_id = :owner")
 			.param("id", in.plantId())
+			.param("owner", owner)
 			.query(String.class)
 			.optional()
 			.orElseThrow(() -> ApiException.unprocessable(which + ": plant " + in.plantId() + " does not exist"));

@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import dev.plantlab.user.Me;
 
 @RestController
 class StockController {
@@ -28,54 +29,54 @@ class StockController {
 	}
 
 	@GetMapping("/api/stock")
-	List<Stock> list() {
-		return stock.list();
+	List<Stock> list(Me me) {
+		return stock.list(me.id());
 	}
 
 	@GetMapping("/api/stock/{id}")
-	Stock get(@PathVariable UUID id) {
-		return stock.find(id).orElseThrow(() -> ApiException.notFound("Inventory line"));
+	Stock get(Me me, @PathVariable UUID id) {
+		return stock.find(me.id(), id).orElseThrow(() -> ApiException.notFound("Inventory line"));
 	}
 
 	@PutMapping("/api/stock/{id}")
-	Stock put(@PathVariable UUID id, @Valid @RequestBody StockInput body,
+	Stock put(Me me, @PathVariable UUID id, @Valid @RequestBody StockInput body,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		return stock.upsert(id, body, source);
+		return stock.upsert(me.id(), id, body, source);
 	}
 
 	@DeleteMapping("/api/stock/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void delete(@PathVariable UUID id,
+	void delete(Me me, @PathVariable UUID id,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		stock.delete(id, source);
+		stock.delete(me.id(), id, source);
 	}
 
 	/** Returns the line the move belongs to, with its new count. */
 	@PutMapping("/api/stock-moves/{id}")
-	Stock putMove(@PathVariable UUID id, @Valid @RequestBody StockMoveInput body,
+	Stock putMove(Me me, @PathVariable UUID id, @Valid @RequestBody StockMoveInput body,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		return stock.upsertMove(id, body, source);
+		return stock.upsertMove(me.id(), id, body, source);
 	}
 
 	@DeleteMapping("/api/stock-moves/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void deleteMove(@PathVariable UUID id,
+	void deleteMove(Me me, @PathVariable UUID id,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		stock.deleteMove(id, source);
+		stock.deleteMove(me.id(), id, source);
 	}
 
 	/** Moves a plant group's plants into the inventory. Returns the line they went to. */
 	@PutMapping("/api/groups/{groupId}/stock")
-	Stock moveFromGroup(@PathVariable UUID groupId, @Valid @RequestBody GroupStockInput body,
+	Stock moveFromGroup(Me me, @PathVariable UUID groupId, @Valid @RequestBody GroupStockInput body,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		return stock.moveFromGroup(groupId, body, source);
+		return stock.moveFromGroup(me.id(), groupId, body, source);
 	}
 
 	@DeleteMapping("/api/groups/{groupId}/stock")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void undoMoveFromGroup(@PathVariable UUID groupId,
+	void undoMoveFromGroup(Me me, @PathVariable UUID groupId,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		stock.undoMoveFromGroup(groupId, source);
+		stock.undoMoveFromGroup(me.id(), groupId, source);
 	}
 
 }

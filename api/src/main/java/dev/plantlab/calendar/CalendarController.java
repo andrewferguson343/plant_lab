@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import dev.plantlab.user.Me;
 
 @RestController
 class CalendarController {
@@ -33,22 +34,22 @@ class CalendarController {
 	 * plus anything overdue.
 	 */
 	@GetMapping("/api/calendar")
-	List<CalendarItem> items(@RequestParam(required = false) LocalDate today, @RequestParam(defaultValue = "56") int days) {
-		return calendar.items(today == null ? LocalDate.now() : today, Math.max(1, Math.min(days, 366)));
+	List<CalendarItem> items(Me me, @RequestParam(required = false) LocalDate today, @RequestParam(defaultValue = "56") int days) {
+		return calendar.items(me.id(), today == null ? LocalDate.now() : today, Math.max(1, Math.min(days, 366)));
 	}
 
 	@PutMapping("/api/tasks/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void putTask(@PathVariable UUID id, @Valid @RequestBody TaskInput body,
+	void putTask(Me me, @PathVariable UUID id, @Valid @RequestBody TaskInput body,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		calendar.upsertTask(id, body, source);
+		calendar.upsertTask(me.id(), id, body, source);
 	}
 
 	@DeleteMapping("/api/tasks/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void deleteTask(@PathVariable UUID id,
+	void deleteTask(Me me, @PathVariable UUID id,
 			@RequestHeader(name = RequestGuardFilter.CLIENT_HEADER, required = false) String source) {
-		calendar.deleteTask(id, source);
+		calendar.deleteTask(me.id(), id, source);
 	}
 
 }

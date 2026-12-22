@@ -51,21 +51,22 @@ public class LineageService {
 		this.jdbc = jdbc;
 	}
 
-	public Graph graph(String type, UUID id) {
+	/** The graph around something of this lab's. Only this lab's things are described, so no walk leaves the lab. */
+	public Graph graph(UUID owner, String type, UUID id) {
 		if (!TYPES.contains(type)) {
 			throw ApiException.notFound("Lineage type " + type);
 		}
 		String focus = type + ":" + id;
-		Node f = describe(focus, 0).orElseThrow(() -> ApiException.notFound("Lineage start"));
+		Node f = describe(owner, focus, 0).orElseThrow(() -> ApiException.notFound("Lineage start"));
 		Map<String, Node> nodes = new LinkedHashMap<>();
 		Map<String, Edge> edges = new LinkedHashMap<>();
 		nodes.put(focus, f);
-		boolean truncated = walk(focus, -1, nodes, edges) | walk(focus, 1, nodes, edges);
+		boolean truncated = walk(owner, focus, -1, nodes, edges) | walk(owner, focus, 1, nodes, edges);
 		return new Graph(focus, List.copyOf(nodes.values()), List.copyOf(edges.values()), truncated);
 	}
 
 	/** Breadth-first up (dir -1, following parents) or down (dir 1, following children). Returns true if cut short. */
-	private boolean walk(String start, int dir, Map<String, Node> nodes, Map<String, Edge> edges) {
+	private boolean walk(UUID owner, String start, int dir, Map<String, Node> nodes, Map<String, Edge> edges) {
 		Deque<String> queue = new ArrayDeque<>(List.of(start));
 		while (!queue.isEmpty()) {
 			String key = queue.poll();
@@ -81,7 +82,7 @@ public class LineageService {
 				}
 				Optional<Node> n = l.known() != null
 						? Optional.of(new Node(l.key(), "name", l.known().id(), l.known().label(), l.known().sub(), null, gen + dir))
-						: describe(l.key(), gen + dir);
+						: describe(owner, l.key(), gen + dir);
 				if (n.isEmpty()) {
 					continue;
 				}
@@ -138,7 +139,7 @@ public class LineageService {
 				add(out, "lot", r[2], "grown from");
 			});
 			case "stock" -> jdbc.sql("""
-					SELECT m.group_id, m.qty FROM stock_move m JOIN treatment_group g ON g.id = m.group_id
+					SELECT m.group_id, m.qty FROM stock_move m JOIN treatment_group g ON g.id = m.group_id AND g.owner_id = m.owner_id
 					WHERE m.stock_id = :id ORDER BY m.moved_on
 					""")
 				.param("id", id)
@@ -167,7 +168,10 @@ public class LineageService {
 			}
 			case "grp" -> {
 				ids("SELECT id FROM plant WHERE group_id = :id ORDER BY tag", id).forEach(c -> add(out, "plant", c, "grown in"));
-				jdbc.sql("SELECT stock_id, qty FROM stock_move WHERE group_id = :id")
+				jdbc.sql("""
+						SELECT m.stock_id, m.qty FROM stock_move m JOIN treatment_group g ON g.id = m.group_id AND g.owner_id = m.owner_id
+						WHERE m.group_id = :id
+						""")
 					.param("id", id)
 					.query((rs, n) -> new Link("stock:" + Rows.uuid(rs, "stock_id"), "moved " + rs.getInt("qty")))
 					.list()
@@ -233,12 +237,13 @@ public class LineageService {
 		return String.join(" · ", java.util.Arrays.stream(parts).filter(p -> p != null && !p.isBlank()).toList());
 	}
 
-	private Optional<Node> describe(String key, int gen) {
+	private Optional<Node> describe(UUID owner, String key, int gen) {
 		UUID id = id(key);
 		String type = type(key);
 		return switch (type) {
-			case "lot" -> jdbc.sql("SELECT species, variety, lot_code, source, pelleted FROM seed_lot WHERE id = :id")
+			case "lot" -> jdbc.sql("SELECT species, variety, lot_code, source, pelleted FROM seed_lot WHERE id = :id AND owner_id = :owner")
 				.param("id", id)
+				.param("owner", owner)
 				.query((rs, n) -> new Node(key, type, id, join(rs.getString("species"), rs.getString("variety")),
 						join("Seed lot", rs.getString("lot_code") == null ? null : "lot " + rs.getString("lot_code"),
 								rs.getString("source"), rs.getBoolean("pelleted") ? "pelleted" : null),
@@ -246,9 +251,10 @@ public class LineageService {
 				.optional();
 			case "grp" -> jdbc.sql("""
 					SELECT g.name, g.propagation, g.species, e.id AS exp_id, e.name AS exp_name
-					FROM treatment_group g JOIN experiment e ON e.id = g.experiment_id WHERE g.id = :id
+					FROM treatment_group g JOIN experiment e ON e.id = g.experiment_id WHERE g.id = :id AND g.owner_id = :owner
 					""")
 				.param("id", id)
+				.param("owner", owner)
 				.query((rs, n) -> new Node(key, type, id, rs.getString("name"),
 						join(rs.getString("exp_name"), "cutting".equals(rs.getString("propagation")) ? "cuttings" : "from seed",
 								rs.getString("species")),
@@ -257,9 +263,10 @@ public class LineageService {
 			case "plant" -> jdbc.sql("""
 					SELECT p.tag, p.role, p.experiment_id, coalesce(p.species, g.species) AS species,
 					       coalesce(p.variety, CASE WHEN p.species IS NULL THEN g.variety END) AS variety
-					FROM plant p LEFT JOIN treatment_group g ON g.id = p.group_id WHERE p.id = :id
+					FROM plant p LEFT JOIN treatment_group g ON g.id = p.group_id WHERE p.id = :id AND p.owner_id = :owner
 					""")
 				.param("id", id)
+				.param("owner", owner)
 				.query((rs, n) -> {
 					UUID exp = Rows.uuid(rs, "experiment_id");
 					return new Node(key, type, id, rs.getString("tag"),
@@ -270,14 +277,16 @@ public class LineageService {
 				.optional();
 			case "stock" -> jdbc.sql("""
 					SELECT s.species, s.variety, coalesce((SELECT sum(qty) FROM stock_move m WHERE m.stock_id = s.id), 0) AS count
-					FROM stock s WHERE s.id = :id
+					FROM stock s WHERE s.id = :id AND s.owner_id = :owner
 					""")
 				.param("id", id)
+				.param("owner", owner)
 				.query((rs, n) -> new Node(key, type, id, join(rs.getString("species"), rs.getString("variety")),
 						"Inventory · " + rs.getInt("count") + " on hand", "#inventory", gen))
 				.optional();
-			case "exp" -> jdbc.sql("SELECT name, status, flasked, archived_at FROM experiment WHERE id = :id")
+			case "exp" -> jdbc.sql("SELECT name, status, flasked, archived_at FROM experiment WHERE id = :id AND owner_id = :owner")
 				.param("id", id)
+				.param("owner", owner)
 				.query((rs, n) -> new Node(key, type, id, rs.getString("name"),
 						join("Grow", rs.getBoolean("flasked") ? "flasked" : null,
 								rs.getTimestamp("archived_at") != null ? "archived" : null),

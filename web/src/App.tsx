@@ -2,12 +2,13 @@ import { useEffect } from 'react';
 import { Empty } from './components/Empty';
 import { ExperimentsList } from './components/ExperimentsList';
 import { ExperimentView } from './components/ExperimentView';
-import { Header } from './components/Header';
+import { Brand, Header } from './components/Header';
 import { InventoryView } from './components/InventoryView';
 import { CalendarView } from './components/CalendarView';
 import { parseTree, TreeView } from './components/TreeView';
 import { PlantsView } from './components/PlantsView';
 import { SeedsView } from './components/SeedsView';
+import { SignIn } from './components/SignIn';
 import { Gate } from './components/ui';
 import { ExpDialog } from './dialogs/ExpDialog';
 import { GroupDialog } from './dialogs/GroupDialog';
@@ -22,6 +23,8 @@ import { curId, ensureLoaded, S, st, ui, useStore, viewOf } from './lib/store';
 
 /* Pages are picked by the URL hash: # grows, #e-<id> one grow, #inventory, #plants, #seeds. */
 function Page({ view, cur }: { view: ReturnType<typeof viewOf>; cur: string | null }) {
+  if (st.session === 'checking') return <Gate msg={st.sessionErr ? "Can't reach the Seed & Flask server. Retryingâ€¦" : 'Opening your labâ€¦'} />;
+  if (st.session === 'out') return <SignIn />;
   if (!st.loaded.exp) return <Gate msg={st.loadErr ? "Can't reach the Seed & Flask server. Retrying…" : 'Opening your lab…'} />;
   if (view === 'seeds') {
     if (st.loaded.lot) return <SeedsView />;
@@ -81,7 +84,7 @@ export function App() {
   if (c && !confirmKeys.has(c)) confirmKeys.set(c, ++confirmKey);
   return (
     <>
-      <Header view={view} cur={cur} />
+      {st.session === 'in' ? <Header view={view} cur={cur} /> : <header className="top"><Brand /></header>}
       <main>
         <Page view={view} cur={cur} />
       </main>

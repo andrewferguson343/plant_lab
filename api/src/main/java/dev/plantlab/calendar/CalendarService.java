@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 
 import dev.plantlab.common.ApiException;
+import dev.plantlab.common.Owned;
 import dev.plantlab.common.Rows;
 import dev.plantlab.events.ChangeEvent;
 
@@ -37,15 +38,17 @@ public class CalendarService {
 	}
 
 	/** Everything from {@code today} through {@code today + days}, plus overdue tasks and log reminders. */
-	public List<CalendarItem> items(LocalDate today, int days) {
+	public List<CalendarItem> items(UUID owner, LocalDate today, int days) {
 		LocalDate to = today.plusDays(days);
 		List<CalendarItem> out = new ArrayList<>();
 
 		jdbc.sql("""
 				SELECT t.id, t.title, t.due_on, t.notes, t.done_at, t.experiment_id, e.name AS exp_name
 				FROM task t LEFT JOIN experiment e ON e.id = t.experiment_id
-				WHERE t.due_on <= :to AND (t.done_at IS NULL OR t.done_at::date >= :today OR t.due_on >= :today)
+				WHERE t.owner_id = :owner
+				  AND t.due_on <= :to AND (t.done_at IS NULL OR t.done_at::date >= :today OR t.due_on >= :today)
 				""")
+			.param("owner", owner)
 			.param("to", to)
 			.param("today", today)
 			.query((rs, n) -> {
@@ -63,9 +66,10 @@ public class CalendarService {
 				SELECT e.id, e.name, coalesce(max(o.observed_on), e.start_date, e.created_at::date) AS since,
 				       max(o.observed_on) AS last_logged
 				FROM experiment e LEFT JOIN observation o ON o.experiment_id = e.id
-				WHERE e.status = 'active' AND e.archived_at IS NULL
+				WHERE e.owner_id = :owner AND e.status = 'active' AND e.archived_at IS NULL
 				GROUP BY e.id
 				""")
+			.param("owner", owner)
 			.query((rs, n) -> {
 				LocalDate due = Rows.date(rs, "since").plusDays(LOG_EVERY_DAYS);
 				LocalDate last = Rows.date(rs, "last_logged");
@@ -82,8 +86,10 @@ public class CalendarService {
 		// Dates on grows.
 		jdbc.sql("""
 				SELECT id, name, status, start_date, end_date FROM experiment
-				WHERE archived_at IS NULL AND (start_date BETWEEN :today AND :to OR end_date BETWEEN :today AND :to)
+				WHERE owner_id = :owner AND archived_at IS NULL
+				  AND (start_date BETWEEN :today AND :to OR end_date BETWEEN :today AND :to)
 				""")
+			.param("owner", owner)
 			.param("today", today)
 			.param("to", to)
 			.query((rs, n) -> {
@@ -107,8 +113,10 @@ public class CalendarService {
 		jdbc.sql("""
 				SELECT g.id, g.name, g.propagation, g.sow_date, g.strat_start, g.strat_days, e.id AS exp_id, e.name AS exp_name
 				FROM treatment_group g JOIN experiment e ON e.id = g.experiment_id
-				WHERE e.archived_at IS NULL AND (g.sow_date BETWEEN :today AND :to OR g.strat_start IS NOT NULL)
+				WHERE g.owner_id = :owner AND e.archived_at IS NULL
+				  AND (g.sow_date BETWEEN :today AND :to OR g.strat_start IS NOT NULL)
 				""")
+			.param("owner", owner)
 			.param("today", today)
 			.param("to", to)
 			.query((rs, n) -> {
@@ -143,34 +151,41 @@ public class CalendarService {
 	}
 
 	@Transactional
-	public void upsertTask(UUID id, TaskInput in, String source) {
-		if (in.experimentId() != null && !jdbc.sql("SELECT EXISTS (SELECT 1 FROM experiment WHERE id = :id)")
+	public void upsertTask(UUID owner, UUID id, TaskInput in, String source) {
+		Owned.requireOwnOrNew(jdbc, owner, "task", id, "Task");
+		if (in.experimentId() != null && !jdbc.sql("SELECT EXISTS (SELECT 1 FROM experiment WHERE id = :id AND owner_id = :owner)")
 			.param("id", in.experimentId())
+			.param("owner", owner)
 			.query(Boolean.class)
 			.single()) {
 			throw ApiException.unprocessable("Grow " + in.experimentId() + " does not exist");
 		}
-		jdbc.sql("""
-				INSERT INTO task (id, title, due_on, experiment_id, notes, done_at)
-				VALUES (:id, :title, :due, :exp, :notes, CASE WHEN :done THEN now() END)
+		int rows = jdbc.sql("""
+				INSERT INTO task (id, owner_id, title, due_on, experiment_id, notes, done_at)
+				VALUES (:id, :owner, :title, :due, :exp, :notes, CASE WHEN :done THEN now() END)
 				ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, due_on = EXCLUDED.due_on,
 				  experiment_id = EXCLUDED.experiment_id, notes = EXCLUDED.notes,
 				  done_at = CASE WHEN :done THEN coalesce(task.done_at, now()) END, updated_at = now()
+				WHERE task.owner_id = EXCLUDED.owner_id
 				""")
 			.param("id", id)
+			.param("owner", owner)
 			.param("title", in.title().strip())
 			.param("due", in.dueOn())
 			.param("exp", in.experimentId(), Types.OTHER)
 			.param("notes", Rows.text(in.notes()), Types.VARCHAR)
 			.param("done", in.done())
 			.update();
-		events.publishEvent(ChangeEvent.upsert("task", id, in.experimentId(), source));
+		if (rows == 0) {
+			throw ApiException.notFound("Task");
+		}
+		events.publishEvent(ChangeEvent.upsert(owner, "task", id, in.experimentId(), source));
 	}
 
 	@Transactional
-	public void deleteTask(UUID id, String source) {
-		if (jdbc.sql("DELETE FROM task WHERE id = :id").param("id", id).update() > 0) {
-			events.publishEvent(ChangeEvent.delete("task", id, null, source));
+	public void deleteTask(UUID owner, UUID id, String source) {
+		if (jdbc.sql("DELETE FROM task WHERE id = :id AND owner_id = :owner").param("id", id).param("owner", owner).update() > 0) {
+			events.publishEvent(ChangeEvent.delete(owner, "task", id, null, source));
 		}
 	}
 

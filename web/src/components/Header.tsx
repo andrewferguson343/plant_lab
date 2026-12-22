@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { dueNow, openDialog, signIn, st, type View } from '../lib/store';
+import { dueNow, openDialog, signOut, st, type View } from '../lib/store';
+import { Menu } from './Inline';
 
 function syncState() {
   if (st.inflight) return { text: 'Saving', color: '#f0c64a' };
@@ -17,24 +18,31 @@ const ICON: Record<string, ReactNode> = {
   seeds: <><path d="M12 3c4 3 6.5 7 6.5 10.5a6.5 6.5 0 0 1-13 0C5.5 10 8 6 12 3Z" /><path d="M12 9.5v8" /></>,
 };
 
+/** The logo and name, linking to all grows. */
+export function Brand() {
+  return (
+    <a className="brand" href="#" aria-label="Seed & Flask: all grows">
+      {/* a flask of agar with a seedling growing in it */}
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M12.5 3.5h7M13.5 3.5v8.5L6.6 24.4a2.8 2.8 0 0 0 2.5 4.1h13.8a2.8 2.8 0 0 0 2.5-4.1L18.5 12V3.5"
+          fill="none" stroke="#f2f7ef" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M8.7 22.6h14.6l1.5 2.8a1.5 1.5 0 0 1-1.3 2.2H8.5a1.5 1.5 0 0 1-1.3-2.2Z" fill="#8fc23a" />
+        <path d="M16 22.6v-6.2" stroke="#c4ef4f" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M16 17.9c0-2.7-1.9-4.5-4.6-4.5 0 2.7 1.9 4.5 4.6 4.5Z" fill="#c4ef4f" />
+        <path d="M16 19.5c0-2.9 2-4.8 4.9-4.8 0 2.9-2 4.8-4.9 4.8Z" fill="#c4ef4f" />
+      </svg>
+      Seed &amp; Flask
+    </a>
+  );
+}
+
 export function Header({ view, cur }: { view: View; cur: string | null }) {
   const sync = syncState();
   const nav: [string, View, string][] = [['#', 'exps', 'Grows'], ['#calendar', 'cal', 'Calendar'], ['#inventory', 'stock', 'Inventory'], ['#plants', 'plants', 'Plants'], ['#seeds', 'seeds', 'Seeds']];
   const due = st.canEdit ? dueNow() : 0;
   return (
     <header className="top">
-      <a className="brand" href="#" aria-label="Seed & Flask: all grows">
-        {/* a flask of agar with a seedling growing in it */}
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M12.5 3.5h7M13.5 3.5v8.5L6.6 24.4a2.8 2.8 0 0 0 2.5 4.1h13.8a2.8 2.8 0 0 0 2.5-4.1L18.5 12V3.5"
-            fill="none" stroke="#f2f7ef" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M8.7 22.6h14.6l1.5 2.8a1.5 1.5 0 0 1-1.3 2.2H8.5a1.5 1.5 0 0 1-1.3-2.2Z" fill="#8fc23a" />
-          <path d="M16 22.6v-6.2" stroke="#c4ef4f" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M16 17.9c0-2.7-1.9-4.5-4.6-4.5 0 2.7 1.9 4.5 4.6 4.5Z" fill="#c4ef4f" />
-          <path d="M16 19.5c0-2.9 2-4.8 4.9-4.8 0 2.9-2 4.8-4.9 4.8Z" fill="#c4ef4f" />
-        </svg>
-        Seed &amp; Flask
-      </a>
+      <Brand />
       <nav className="nav" aria-label="Sections">
         {nav.map(([href, v, label]) => (
           <a key={v} href={href} aria-current={view === v ? 'page' : undefined}>
@@ -53,7 +61,13 @@ export function Header({ view, cur }: { view: View; cur: string | null }) {
         <span className="long">Export</span>
       </button>}
       {cur && st.canEdit && <button className="pri" onClick={() => openDialog({ type: 'exp' })}><span className="long">New grow</span><span className="short">+ New</span></button>}
-      {st.canSignIn && <button className="ghost" onClick={signIn}>Sign in</button>}
+      {st.user && (
+        <Menu className="ghost acct" label="Account" text={(st.user.name || st.user.email || '?').trim().charAt(0).toUpperCase()}
+          items={[
+            { label: `Signed in as ${st.user.name || st.user.email}`, onClick: () => {} },
+            { label: 'Sign out', onClick: signOut },
+          ]} />
+      )}
     </header>
   );
 }
