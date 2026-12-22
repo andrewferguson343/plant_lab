@@ -18,6 +18,10 @@ spring:
         cachecontrol:
           # Pages revalidate on every load, so a deploy shows up immediately.
           no-cache: true
+  session:
+    jdbc:
+      # Flyway creates the session tables (V15).
+      initialize-schema: never
   docker:
     compose:
       # Dev only (the dependency is not packaged): `./mvnw spring-boot:run` starts compose.yaml's
@@ -27,6 +31,16 @@ spring:
 server:
   # Hosts such as Railway pick the port and pass it in PORT.
   port: ${PORT:8080}
+  # Behind Railway's proxy: trust X-Forwarded-*, so sign-in redirects and secure cookies use https.
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      # Stay signed in for a month of not visiting.
+      timeout: 30d
+      cookie:
+        max-age: 30d
+        same-site: lax
+        http-only: true
   compression:
     enabled: true
     mime-types: text/html,text/css,application/javascript,application/json
@@ -42,12 +56,17 @@ management:
         enabled: true
 
 plantlab:
-  auth:
-    username: plant
-    # Set PLANTLAB_AUTH_PASSWORD to turn basic auth on.
-    password: ""
-    # With a password: true lets anyone view; only changes need it (PLANTLAB_AUTH_PUBLIC_READ).
-    public-read: false
+  login:
+    # Sign-in providers; each is on once its id and secret are set (PLANTLAB_LOGIN_GOOGLE_CLIENT_ID, ...).
+    # Redirect URIs to register with them: https://<host>/login/oauth2/code/google (and /github).
+    google:
+      client-id: ""
+      client-secret: ""
+    github:
+      client-id: ""
+      client-secret: ""
+  # The lab from before sign-in existed goes to whoever first signs in with this verified address.
+  owner-email: ""
   photos:
     max-bytes: 33554432
     orphan-grace: 24h

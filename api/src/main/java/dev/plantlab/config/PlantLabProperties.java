@@ -7,19 +7,21 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * App settings under {@code plantlab.*}. Every value can be set from the environment,
- * e.g. {@code PLANTLAB_AUTH_PASSWORD}.
+ * e.g. {@code PLANTLAB_LOGIN_GOOGLE_CLIENT_ID}.
+ *
+ * @param ownerEmail the lab that was here before sign-in existed belongs to whoever first signs in with this
+ * verified address
  */
 @ConfigurationProperties("plantlab")
-public record PlantLabProperties(@DefaultValue Auth auth, @DefaultValue Photos photos) {
+public record PlantLabProperties(@DefaultValue Login login, @DefaultValue("") String ownerEmail, @DefaultValue Photos photos) {
 
-	/**
-	 * Optional HTTP basic auth. Disabled while {@code password} is blank. With {@code publicRead}, anyone can view
-	 * the lab and only changes need the password.
-	 */
-	public record Auth(@DefaultValue("plant") String username, @DefaultValue("") String password,
-			@DefaultValue("false") boolean publicRead) {
+	/** Sign-in providers. One without a client id is off; with none on, only development sign-in exists. */
+	public record Login(@DefaultValue Provider google, @DefaultValue Provider github) {
+	}
+
+	public record Provider(@DefaultValue("") String clientId, @DefaultValue("") String clientSecret) {
 		public boolean enabled() {
-			return password != null && !password.isBlank();
+			return !clientId.isBlank() && !clientSecret.isBlank();
 		}
 	}
 
