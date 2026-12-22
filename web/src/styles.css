@@ -87,8 +87,6 @@ th[aria-sort=descending] .sort::after{content:" ↓"}
 .top button{min-height:40px}
 .top button.pri{background:var(--leaf);color:var(--on-leaf)}
 .grow{flex:1}
-.sync{font-size:13px;color:var(--band-mut);display:flex;align-items:center;gap:6px}
-.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--sc,#b5cbbb)}
 
 /* gate / empty */
 .gate{min-height:calc(100dvh - 62px);display:grid;place-items:center;text-align:center}
@@ -305,8 +303,6 @@ select.pillsel option{color:#13201a;background:#fff}
 @media(max-width:600px){
   .top{flex-wrap:nowrap;gap:8px;padding-block:8px}
   .brand{font-size:18px}
-  .synct{display:none}
-  .sync::before{width:10px;height:10px}
   .top .long{display:none}
   .top .short{display:inline}
   .top .bi{display:block;width:20px;height:20px}

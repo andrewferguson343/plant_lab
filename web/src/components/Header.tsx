@@ -1,13 +1,7 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { dueNow, openDialog, signOut, st, type View } from '../lib/store';
 import { Menu } from './Inline';
 
-function syncState() {
-  if (st.inflight) return { text: 'Saving', color: '#f0c64a' };
-  if (st.live) return { text: 'Live', color: '#c4ef4f' };
-  if (st.everLive) return { text: 'Reconnecting', color: '#ff8a80' };
-  return { text: 'Connecting', color: '#b5cbbb' };
-}
 
 /** Icons for the bottom tab bar on phones (24×24, stroked in the text colour). */
 const ICON: Record<string, ReactNode> = {
@@ -37,7 +31,7 @@ export function Brand() {
 }
 
 export function Header({ view, cur }: { view: View; cur: string | null }) {
-  const sync = syncState();
+
   const nav = ([['#', 'exps', 'Grows'], ['#calendar', 'cal', 'Calendar'], ['#inventory', 'stock', 'Inventory'], ['#plants', 'plants', 'Plants'], ['#seeds', 'seeds', 'Seeds']] as [string, View, string][])
     .filter(([, v]) => !(st.pub && v === 'cal'));
   const due = st.canEdit ? dueNow() : 0;
@@ -54,13 +48,7 @@ export function Header({ view, cur }: { view: View; cur: string | null }) {
         ))}
       </nav>
       <span className="grow" />
-      {st.pub ? (
-        <span className="publab" title="Shared lab, read-only">{st.pub.name || st.pub.handle}'s lab</span>
-      ) : (
-        <span className="sync" title={sync.text} style={{ '--sc': sync.color } as CSSProperties}>
-          <span className="synct">{sync.text}</span>
-        </span>
-      )}
+      {st.pub && <span className="publab" title="Shared lab, read-only">{st.pub.name || st.pub.handle}'s lab</span>}
       {cur && <button className="ghost" aria-label="Export" onClick={() => openDialog({ type: 'export' })}>
         <svg className="bi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" /></svg>
         <span className="long">Export</span>
