@@ -2,13 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { deleteLot, parIn } from '../lib/actions';
 import { errText } from '../lib/api';
 import { closeDialog, fromC, loadLots, loadPicks, put, S, sciFor, toast, toC, unit, type Dialog } from '../lib/store';
-import { parLabel, pickLabel } from '../lib/selectors';
+import { METHOD, parLabel, pickLabel } from '../lib/selectors';
 import type { Lot } from '../lib/types';
 import { fdy, iv, num, r1, stamp, today, uid } from '../lib/util';
 import { treeHref } from '../components/TreeView';
 import { Modal, PlantPicks } from '../components/ui';
 import { Suggest } from '../components/Suggest';
-import { METHOD_OPTIONS } from './GroupDialog';
 
 export function LotDialog({ d }: { d: Extract<Dialog, { type: 'lot' }> }) {
   const close = () => closeDialog(d);
@@ -117,7 +116,7 @@ function LotForm({ edit, close }: { edit: Lot | null; close: () => void }) {
         <fieldset>
           <legend>Recommended stratification</legend>
           <div className="two">
-            <label>Method<select value={f.method} onChange={(ev) => set({ method: ev.target.value })}>{METHOD_OPTIONS}</select></label>
+            <label>Method<select value={f.method} onChange={(ev) => set({ method: ev.target.value })}>{Object.entries(METHOD).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <label>Length (days)<input type="number" min={0} inputMode="numeric" value={f.sDays} onChange={(ev) => set({ sDays: ev.target.value })} /></label>
           </div>
           <div className="two">

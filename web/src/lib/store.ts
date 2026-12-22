@@ -361,8 +361,8 @@ export async function loadSuggestions() {
 
 /* ---------- dialogs, confirm, toast ---------- */
 export type Dialog =
-  | { type: 'exp'; id?: string | null; parentId?: string | null; cuttingsFrom?: string | null }
-  | { type: 'grp'; id?: string | null }
+  | { type: 'exp'; parentId?: string | null; cuttingsFrom?: string | null }
+  | { type: 'grp' }
   | { type: 'log'; id?: string | null; about?: string }
   | { type: 'plant'; id?: string | null; kind: 'plant' | 'inv' }
   | { type: 'lot'; id?: string | null }
@@ -400,7 +400,6 @@ export function openDialog(d: Dialog) {
   // nothing in an archived grow opens for editing
   const cur = curId();
   if ((d.type === 'grp' || d.type === 'log' || (d.type === 'plant' && d.kind === 'plant')) && !canChange(cur)) return;
-  if (d.type === 'exp' && d.id && !canChange(d.id)) return;
   if (d.type === 'plant' && d.id && d.kind === 'inv' && !canChange(S.inv.get(d.id)?.exp)) return;
   ui.dialog = d;
   emit();

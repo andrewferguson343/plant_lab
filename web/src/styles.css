@@ -84,6 +84,7 @@ th[aria-sort=descending] .sort::after{content:" ↓"}
 .status.active{background:var(--pri);color:var(--on-pri);border-color:transparent}
 .top select option{color:#13201a;background:#fff}
 .top button{min-height:40px}
+.top button.pri{background:var(--leaf);color:#0a2117}
 .grow{flex:1}
 .sync{font-size:13px;color:var(--band-mut);display:flex;align-items:center;gap:6px}
 .sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--sc,#b5cbbb)}
@@ -242,3 +243,58 @@ input.sci{font-style:italic}
 .cbody small{color:var(--mut);font-size:13px}
 .cbody small a{color:inherit;font-weight:600}
 .citem button.ctitle{padding:0;min-height:0;font-weight:700;color:var(--ink);text-align:start;font-size:16px}
+
+/* in-place editing: values that edit when clicked, "+ Field" links, small inline forms, the ⋯ menu */
+button.val{border:0;background:none;padding:0;min-height:0;margin:0;font:inherit;color:inherit;text-align:start;cursor:pointer;border-radius:4px}
+button.val:hover{text-decoration:underline dotted;text-underline-offset:4px;text-decoration-thickness:1px}
+.dark button.val,.dark button.val:hover{background:none;border:0}
+h1 button.val,h3 button.val{font-weight:inherit;line-height:inherit}
+button.link.edl{min-height:0;padding:0 0 0 8px;font-size:13px;font-weight:600;color:var(--mut)}
+.dark button.link.edl{color:var(--band-mut);background:none;border:0}
+.dlr{display:contents}
+.grp dl .edrow{grid-column:1/-1}
+.adds{display:flex;flex-wrap:wrap;gap:6px}
+.adds button{min-height:32px;padding:0 10px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:var(--mut);font-size:13px;font-weight:600}
+.adds button:hover{border-color:var(--mut);color:var(--ink)}
+.dark .adds{margin-top:12px}
+.dark .adds button{border-color:#ffffff44;color:var(--band-mut)}
+.dark .adds button:hover{border-color:#fff;color:#fff}
+.ied{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 6px 20px #0000001a}
+.dark .ied{margin-block:10px;max-width:560px}
+.iedh{font-weight:700;font-size:14px}
+.ied label{color:var(--mut)}
+.ied .hint{color:var(--mut)}
+.ied button{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.ied button:hover{border-color:var(--mut)}
+.ied button.pri{background:var(--pri);color:var(--on-pri);border-color:transparent}
+.ied button.danger{color:var(--warn);background:transparent}
+.ied .two{gap:10px}
+.fl{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
+.menu{position:relative;display:inline-block}
+.menu ul{position:absolute;right:0;top:calc(100% + 4px);z-index:6;list-style:none;margin:0;padding:6px;min-width:220px;display:grid;
+  background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #0000003a}
+.menu ul button,.menu ul a{display:flex;align-items:center;width:100%;min-height:40px;padding:0 12px;border:0;border-radius:8px;background:none;
+  color:var(--ink);font:500 15px var(--sans);text-align:start;text-decoration:none}
+.menu ul button:hover,.menu ul a:hover{background:var(--card)}
+.menu ul button.danger{color:var(--warn)}
+.acts .menu ul{left:0;right:auto}
+.grpacts{align-items:center}
+.grpacts .menu{margin-left:auto}
+select.pillsel{width:auto;min-height:0;height:auto;padding:1px 6px 1px 10px;border:0;border-radius:999px;font:600 13px var(--sans);cursor:pointer;
+  background:#ffffff1c;color:var(--band-ink)}
+select.pillsel.active{background:var(--leaf);color:#0a2117}
+select.pillsel option{color:#13201a;background:#fff}
+.meta button.val .pill{cursor:pointer}
+/* two-way choice as one segmented control */
+.seg{display:inline-flex;justify-self:start;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg label{display:block;color:var(--ink);font-size:15px}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:flex;align-items:center;min-height:42px;padding:0 18px;cursor:pointer;font-weight:600}
+.seg label+label span{border-left:1px solid var(--line)}
+.seg input:checked+span{background:var(--pri);color:var(--on-pri)}
+.seg input:focus-visible+span{outline:3px solid var(--s2);outline-offset:-3px}
+/* a number box with its unit picker joined on */
+.unitin{display:flex}
+.unitin input{flex:1;border-radius:8px 0 0 8px;color:var(--ink);font-weight:400}
+.unitin select{flex:none;width:auto;min-width:68px;border-radius:0 8px 8px 0;border-left:0;color:var(--ink);font-weight:400}
+

@@ -1,14 +1,19 @@
-import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
-import { delLog } from '../lib/actions';
-import { canChange, curId, openDialog, S, setArchived, st } from '../lib/store';
+import { useState, type CSSProperties } from 'react';
+import { deleteExp, delLog } from '../lib/actions';
+import { errText } from '../lib/api';
+import { canChange, curId, openDialog, put, S, setArchived, st, toast } from '../lib/store';
 import {
-  aboutText, col, envText, grpsOf, gStats, isCut, logsOf, took, tookAll, parentName, PLANT_STATUS, plantsOf, replatesOf, STATUS, strat, type GStats,
+  aboutText, col, descendantsOf, envText, grpsOf, gStats, isCut, logsOf, took, tookAll, parentName, PLANT_STATUS, plantsOf, replatesOf, STATUS,
+  type GStats,
 } from '../lib/selectors';
-import type { Exp, Grp, Log } from '../lib/types';
-import { dd, fd, fdy, r1, today } from '../lib/util';
+import type { Exp, ExpStatus, Grp, Log } from '../lib/types';
+import { dd, fd, fdy, plural, stamp, today } from '../lib/util';
 import { Curve } from './Curve';
+import { GroupCard } from './GroupCard';
+import { Adds, EdForm, Menu, Val } from './Inline';
+import { Suggest } from './Suggest';
 import { treeHref } from './TreeView';
-import { Figs, ParLink } from './ui';
+import { Figs } from './ui';
 
 const P = (v: number) => Math.round(v) + '%';
 /** The grow on screen. */
@@ -43,44 +48,7 @@ export function ExperimentView({ id }: { id: string }) {
       <section className="band dark hero">
         <div className="wrap">
           <div>
-            <p className="meta">
-              <span className={`pill ${e.status === 'active' ? 'active' : ''}`}>{STATUS[e.status] || 'Planning'}</span>
-              {e.flasked && <span className="pill flask">Flasked{e.flaskedOn ? ` ${fdy(e.flaskedOn)}` : ''}</span>}
-              {e.start && <span>{e.start > today() ? 'Starts' : 'Started'} {fdy(e.start)}</span>}
-              {e.end && <span>Ends {fdy(e.end)}</span>}
-              <a className="treelink" href={treeHref('exp', e.id)}>Family tree</a>
-            </p>
-            <h1>{e.name || 'Untitled grow'}</h1>
-            {e.hyp && <p className="hyp">{e.hyp}</p>}
-            {(e.parent || reps.length > 0) && (
-              <p className="lineage">
-                {e.parent && <>Replate of {parent ? <a href={`#e-${parent.id}`}>{parent.name}</a> : parentName(e)}</>}
-                {e.parent && reps.length > 0 && ' · '}
-                {reps.length > 0 && <>Replates: {reps.map((r, i) => <span key={r.id}>{i > 0 && ', '}<a href={`#e-${r.id}`}>{r.name}</a></span>)}</>}
-              </p>
-            )}
-            <p className="finding">{finding(groups, ranked)}</p>
-            {e.archivedAt && (
-              <div className="archived">
-                <span>Archived {fdy(e.archivedAt.slice(0, 10))}. Everything is kept, read-only.</span>
-                {st.canEdit && <button className="small" onClick={() => setArchived(e, false)}>Unarchive</button>}
-              </div>
-            )}
-            {canChange(e.id) && (
-              <div className="acts">
-                <button className="pri" onClick={() => openDialog({ type: 'log' })}>Log observation</button>
-                <button onClick={() => openDialog({ type: 'grp' })}>Add group</button>
-                {e.flasked && <button onClick={() => openDialog({ type: 'exp', parentId: e.id })}>Replate</button>}
-                <button className="ghost" onClick={() => openDialog({ type: 'exp', id: e.id })}>Edit grow</button>
-                <button className="ghost" onClick={() => openDialog({ type: 'task', experimentId: e.id })}>Add task</button>
-                <button className="ghost" onClick={() => setArchived(e, true)}>Archive</button>
-              </div>
-            )}
-            {e.archivedAt && st.canEdit && e.flasked && (
-              <div className="acts">
-                <button onClick={() => openDialog({ type: 'exp', parentId: e.id })}>Replate</button>
-              </div>
-            )}
+            <GrowHead e={e} reps={reps} parent={parent} finding={finding(groups, ranked)} />
             <Figs items={[
               [sown || '—', tookAll(groups, 'seeds sown', 'cuttings taken').replace(' or ', ' and ')],
               [sown && ranked.length ? P((germ / sown) * 100) : '—', `${tookAll(groups)}${germ ? ` (${germ})` : ''}`],
@@ -109,8 +77,9 @@ export function ExperimentView({ id }: { id: string }) {
           </div>
           <div className="groups">
             {groups.map((g) => <GroupCard key={g.id} g={g} s={stats.get(g.id)!} />)}
-            {canChange(e_id()) && <button className="add" onClick={() => openDialog({ type: 'grp' })}>+ Add a plant group</button>}
+            {canChange(e_id()) && !groups.length && <button className="add" onClick={() => openDialog({ type: 'grp' })}>+ Add a plant group</button>}
           </div>
+          {canChange(e_id()) && <Suggest />}
         </div>
       </section>
 
@@ -145,77 +114,197 @@ function finding(groups: Grp[], ranked: { g: Grp; s: GStats }[]) {
     : `${a.g.name} leads at ${P(a.s.pct!)}, ahead of ${b.g.name} at ${P(b.s.pct!)}.`;
 }
 
-function GroupCard({ g, s }: { g: Grp; s: GStats }) {
-  const sx = strat(g.strat);
-  const rows: [string, ReactNode][] = [
-    ['Alive', s.alive != null ? `${s.alive}${s.surv != null ? ` (${Math.round(s.surv)}% of ${isCut(g) ? 'rooted' : 'sprouted'})` : ''}` : '—'],
-    [isCut(g) ? 'First rooted' : 'First sprout', s.first != null ? `Day ${s.first}` : '—'],
-    ['T50', s.t50 != null ? `Day ${r1(s.t50)}` : '—'],
-  ];
-  if (isCut(g)) rows.push(['Mother', <ParLink p={g.mother} />]);
-  if (g.p1 || g.p2) rows.push(['Parents', <><ParLink p={g.p1} /> × <ParLink p={g.p2} /></>]);
-  if (g.lot && !st.canEdit) rows.push(['Seed lot', g.lotLabel || 'Seed lot']);
-  else if (g.lot) {
-    rows.push(['Seed lot', (
-      <button className="link" style={{ padding: 0, minHeight: 0, fontWeight: 600, color: 'inherit' }}
-        onClick={() => openDialog({ type: 'lot', id: g.lot })}>
-        {g.lotLabel || 'Seed lot'}
-      </button>
-    )]);
-  }
-  if (g.medium) rows.push(['Medium', g.medium]);
-  if (!isCut(g)) rows.push(['Stratification', <>{sx.text}{sx.state && <span className="st">{sx.state}</span>}</>]);
-  if (g.pre) rows.push([isCut(g) ? 'Rooting treatment' : 'Pretreatment', g.pre]);
-  rows.push([isCut(g) ? 'Taken' : 'Sown', g.sow ? (
-    <>{fdy(g.sow)}{s.day != null && <span className="st">{s.day < 0 ? `In ${-s.day} d` : `Day ${s.day}`}</span>}</>
-  ) : 'Not set']);
-  if (g.loc) rows.push(['Location', g.loc]);
-  if (g.stock) rows.push(['Inventory', <a href="#inventory">{g.stock.count} moved in {fdy(g.stock.movedOn)}</a>]);
+/** Saves part of a grow, on top of the grow as it is now. */
+function saveExp(id: string, patch: Partial<Exp>) {
+  const e = S.exp.get(id);
+  if (!e) return;
+  const doc: Exp = { ...e, ...patch, updatedAt: stamp() };
+  if ('parent' in patch && patch.parent !== e.parent) doc.parentName = (doc.parent && S.exp.get(doc.parent)?.name) || '';
+  put('exp', doc).catch((err) => toast(errText(err)));
+}
+
+type HKey = 'name' | 'dates' | 'hyp' | 'notes' | 'flask' | 'parent';
+
+/** The grow's name, status, dates and story. Each detail edits in place; the rare actions sit in a menu. */
+function GrowHead({ e, reps, parent, finding }: { e: Exp; reps: Exp[]; parent?: Exp; finding: string }) {
+  const [open, setOpen] = useState<HKey | null>(null);
+  const can = canChange(e.id);
+  const done = () => setOpen(null);
+  const edit = (k: HKey) => () => setOpen(k);
+  const setStatus = (status: ExpStatus) => {
+    const p: Partial<Exp> = { status };
+    // finishing a grow dates its end, and starting one dates its start, if they aren't set yet
+    if (status === 'done' && !e.end) p.end = today();
+    if (status === 'active' && !e.start) p.start = today();
+    saveExp(e.id, p);
+  };
+  const flask = () => {
+    saveExp(e.id, { flasked: true, flaskedOn: today() });
+    toast(`Marked “${e.name}” flasked`, () => saveExp(e.id, { flasked: false, flaskedOn: null }));
+  };
+  const dates = e.start ? `${e.start > today() ? 'Starts' : 'Started'} ${fdy(e.start)}` : can ? 'No start date' : '';
+  const adds: [HKey, string][] = can ? ([[!e.hyp, 'hyp', 'Description'], [!e.notes, 'notes', 'Notes']] as [boolean, HKey, string][])
+    .filter((x) => x[0]).map(([, k, l]) => [k, l]) : [];
 
   return (
-    <article className="grp" style={cvar(col(g))}>
-      <header>
-        <span className="dot" />
-        <h3>{g.name}</h3>
-        {g.control && <span className="tag">Control</span>}
-        {isCut(g) && <span className="tag">Cuttings</span>}
-        {(g.p1 || g.p2) && <span className="tag">Hybrid</span>}
-      </header>
-      {(g.species || g.sci || g.variety) && (
-        <p className="sp">{[g.species, g.variety].filter(Boolean).join(' · ')}{g.sci && <>{g.species || g.variety ? ' · ' : ''}<i>{g.sci}</i></>}</p>
+    <>
+      <p className="meta">
+        {can ? (
+          <select className={`pill pillsel ${e.status === 'active' ? 'active' : ''}`} aria-label="Status" value={e.status}
+            onChange={(ev) => setStatus(ev.target.value as ExpStatus)}>
+            <option value="planning">Planning</option><option value="active">Running</option><option value="done">Finished</option>
+          </select>
+        ) : <span className={`pill ${e.status === 'active' ? 'active' : ''}`}>{STATUS[e.status] || 'Planning'}</span>}
+        {e.flasked && (
+          <Val can={can} onEdit={edit('flask')} title="Change the flask date">
+            <span className="pill flask">Flasked{e.flaskedOn ? ` ${fdy(e.flaskedOn)}` : ''}</span>
+          </Val>
+        )}
+        {(dates || e.end) && (
+          <Val can={can} onEdit={edit('dates')} title="Change the dates">
+            {dates}{e.end && `${dates ? ' · ' : ''}Ends ${fdy(e.end)}`}
+          </Val>
+        )}
+        <a className="treelink" href={treeHref('exp', e.id)}>Family tree</a>
+      </p>
+      {open === 'dates' && <DatesEd e={e} done={done} />}
+      {open === 'flask' && <FlaskEd e={e} reps={reps} done={done} />}
+      {open === 'name' ? <NameEd e={e} done={done} /> : (
+        <h1><Val can={can} onEdit={edit('name')} title="Rename">{e.name || 'Untitled grow'}</Val></h1>
       )}
-      <div className="big">
-        <b>{s.pct != null ? Math.round(s.pct) + '%' : '—'}</b>
-        <span>{took(g)}<br />{s.germ ?? 0} of {g.sown || '?'} {isCut(g) ? 'cuttings' : 'seeds'}</span>
-      </div>
-      <div className="bar" aria-hidden="true">
-        <i style={{ width: `${Math.min(100, s.pct || 0)}%` }} />
-        <i className="al" style={{ width: `${g.sown && s.alive != null ? Math.min(100, (s.alive / g.sown) * 100) : 0}%` }} />
-      </div>
-      <dl>
-        {rows.map(([k, v]) => (
-          <Fragment key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </Fragment>
-        ))}
-      </dl>
-      {g.notes && <p className="note mut" style={{ fontSize: 15 }}>{g.notes}</p>}
-      {canChange(e_id()) && (
-        <div className="row">
-          <button className="small pri" onClick={() => openDialog({ type: 'log', about: 'g:' + g.id })}>Log count</button>
-          <button className="small ghost" onClick={() => openDialog({ type: 'grp', id: g.id })}>Edit</button>
+      {open === 'hyp' ? <TextEd e={e} k="hyp" label="Description" done={done} /> : e.hyp && (
+        <p className="hyp"><Val can={can} onEdit={edit('hyp')}>{e.hyp}</Val></p>
+      )}
+      {open === 'notes' ? <TextEd e={e} k="notes" label="Notes" done={done} /> : e.notes && (
+        <p className="hyp note"><Val can={can} onEdit={edit('notes')}>{e.notes}</Val></p>
+      )}
+      {open === 'parent' ? <ParentEd e={e} done={done} /> : (e.parent || reps.length > 0) && (
+        <p className="lineage">
+          {e.parent && <>Replate of {parent ? <a href={`#e-${parent.id}`}>{parent.name}</a> : parentName(e)}</>}
+          {e.parent && can && <button type="button" className="link edl" onClick={edit('parent')}>Change</button>}
+          {e.parent && reps.length > 0 && ' · '}
+          {reps.length > 0 && <>Replates: {reps.map((r, i) => <span key={r.id}>{i > 0 && ', '}<a href={`#e-${r.id}`}>{r.name}</a></span>)}</>}
+        </p>
+      )}
+      {open !== 'hyp' && open !== 'notes' && <Adds items={adds} onAdd={(k) => setOpen(k as HKey)} />}
+      <p className="finding">{finding}</p>
+      {e.archivedAt && (
+        <div className="archived">
+          <span>Archived {fdy(e.archivedAt.slice(0, 10))}. Everything is kept, read-only.</span>
+          {st.canEdit && <button className="small" onClick={() => setArchived(e, false)}>Unarchive</button>}
         </div>
       )}
-      <div className="row">
-        {st.canEdit && (
-          <button className="small ghost" onClick={() => openDialog({ type: 'tostock', groupId: g.id })}>
-            {g.stock ? 'Change inventory move' : 'Move to inventory'}
-          </button>
-        )}
-        <a className="small-link" href={treeHref('grp', g.id)}>Family tree</a>
+      {can && (
+        <div className="acts">
+          <button className="pri" onClick={() => openDialog({ type: 'log' })}>Log observation</button>
+          {e.flasked && <button onClick={() => openDialog({ type: 'exp', parentId: e.id })}>Replate</button>}
+          <Menu text="More" className="ghost" items={[
+            { label: 'Rename', onClick: edit('name') },
+            { label: 'Change dates', onClick: edit('dates') },
+            !e.flasked && { label: 'Mark flasked', onClick: flask },
+            !e.parent && { label: 'Link as a replate of…', onClick: edit('parent') },
+            { label: 'Add task', onClick: () => openDialog({ type: 'task', experimentId: e.id }) },
+            { label: 'Archive', onClick: () => setArchived(e, true) },
+            { label: 'Delete grow', danger: true, onClick: () => deleteExp(e) },
+          ]} />
+        </div>
+      )}
+      {e.archivedAt && st.canEdit && e.flasked && (
+        <div className="acts">
+          <button onClick={() => openDialog({ type: 'exp', parentId: e.id })}>Replate</button>
+        </div>
+      )}
+    </>
+  );
+}
+
+interface HEd {
+  e: Exp;
+  done: () => void;
+}
+
+function NameEd({ e, done }: HEd) {
+  const [v, setV] = useState(e.name);
+  return (
+    <EdForm onCancel={done} onSave={() => {
+      if (!v.trim()) return 'Give the grow a name.';
+      saveExp(e.id, { name: v.trim() });
+      done();
+    }}>
+      <label>Name<input required maxLength={120} value={v} onChange={(ev) => setV(ev.target.value)} /></label>
+    </EdForm>
+  );
+}
+
+function TextEd({ e, k, label, done }: HEd & { k: 'hyp' | 'notes'; label: string }) {
+  const [v, setV] = useState(e[k]);
+  return (
+    <EdForm onCancel={done} onSave={() => {
+      saveExp(e.id, { [k]: v.trim() });
+      done();
+    }}>
+      <label>{label}<textarea rows={k === 'hyp' ? 2 : 3} data-oneline={k === 'hyp' ? '' : undefined} value={v} onChange={(ev) => setV(ev.target.value)} /></label>
+    </EdForm>
+  );
+}
+
+function DatesEd({ e, done }: HEd) {
+  const [start, setStart] = useState(e.start || '');
+  const [end, setEnd] = useState(e.end || '');
+  return (
+    <EdForm onCancel={done} onSave={() => {
+      if (start && end && end < start) return 'The end date is before the start.';
+      saveExp(e.id, { start: start || null, end: end || null });
+      done();
+    }}>
+      <div className="two">
+        <label>Start date<input type="date" value={start} onChange={(ev) => setStart(ev.target.value)} /></label>
+        <label>End date<input type="date" value={end} onChange={(ev) => setEnd(ev.target.value)} /></label>
       </div>
-    </article>
+    </EdForm>
+  );
+}
+
+function FlaskEd({ e, reps, done }: HEd & { reps: Exp[] }) {
+  const [on, setOn] = useState(e.flaskedOn || '');
+  return (
+    <EdForm onCancel={done}
+      onSave={() => {
+        saveExp(e.id, { flaskedOn: on || null });
+        done();
+      }}
+      extra={!reps.length && (
+        <button type="button" className="small ghost danger" onClick={() => {
+          saveExp(e.id, { flasked: false, flaskedOn: null });
+          done();
+        }}>Not flasked</button>
+      )}>
+      <label>Flasked on<input type="date" value={on} onChange={(ev) => setOn(ev.target.value)} /></label>
+      {reps.length > 0 && <p className="hint">Has {plural(reps.length, 'replate')}, so it stays flasked.</p>}
+    </EdForm>
+  );
+}
+
+/** Which flasked grow this one is a replate of. Never itself or one of its own replates. */
+function ParentEd({ e, done }: HEd) {
+  const [v, setV] = useState(e.parent || '');
+  const bad = descendantsOf(e.id).add(e.id);
+  const opts = [...S.exp.values()].filter((x) => x.flasked && !bad.has(x.id))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return (
+    <EdForm onCancel={done} onSave={() => {
+      saveExp(e.id, { parent: v || null });
+      done();
+    }}>
+      <label>Replate of
+        <select value={v} onChange={(ev) => setV(ev.target.value)}>
+          <option value="">Not a replate</option>
+          {opts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          {e.parent && !opts.some((x) => x.id === e.parent) && <option value={e.parent}>{parentName(e)}</option>}
+        </select>
+      </label>
+      {!opts.length && <p className="hint">No flasked grows to pick from yet.</p>}
+    </EdForm>
   );
 }
 

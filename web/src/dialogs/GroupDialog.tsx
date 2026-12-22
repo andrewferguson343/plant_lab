@@ -1,123 +1,75 @@
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
-import { deleteGrp, parIn } from '../lib/actions';
+import { useEffect, useState, type FormEvent } from 'react';
+import { parIn } from '../lib/actions';
 import { errText } from '../lib/api';
-import {
-  closeDialog, convertShown, curId, fromC, loadInv, loadLots, loadPicks, picks, put, S, setUnit, st, toast, toC, unit, type Dialog,
-} from '../lib/store';
+import { closeDialog, curId, loadInv, loadLots, loadPicks, picks, put, S, st, toast, type Dialog } from '../lib/store';
 import { fmtQty, grpsOf, lotName, parLabel, pickLabel } from '../lib/selectors';
 import type { Grp } from '../lib/types';
-import { iv, num, stamp, uid } from '../lib/util';
-import { LotOptions, Modal, MotherPicks, PlantPicks } from '../components/ui';
-import { Suggest } from '../components/Suggest';
+import { iv, num, stamp, today, uid } from '../lib/util';
+import { LotOptions, Modal, MotherPicks } from '../components/ui';
 
-export const METHOD_OPTIONS = (
-  <>
-    <option value="none">None</option><option value="cold-moist">Cold-moist</option><option value="warm-moist">Warm-moist</option>
-    <option value="warm-cold">Warm then cold</option><option value="cold-dry">Cold-dry</option>
-    <option value="outdoor">Outdoor / winter sown</option><option value="other">Other</option>
-  </>
-);
+/** A name not used by another group of the grow: "Tomato", then "Tomato 2". */
+function freeName(base: string, taken: Set<string>) {
+  if (!taken.has(base.toLowerCase())) return base;
+  let n = 2;
+  while (taken.has(`${base} ${n}`.toLowerCase())) n++;
+  return `${base} ${n}`;
+}
 
+/**
+ * A new plant group: only where it comes from, how many and when. It starts from the grow's last group (how it was
+ * grown, the mother, the date and count, the location), takes the next free colour, and gets its seed lot's cross and
+ * stratification. Everything else is filled in on its card.
+ */
 export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
   const cur = curId()!;
-  const edit = d.id ? S.grp.get(d.id) ?? null : null;
-  const g: Partial<Grp> = edit || {};
-  const [f, setF] = useState(() => {
-    const used = new Set(grpsOf(cur).map((x) => x.color));
-    // a new group starts from the previous group's plant, sowing and place
-    const prev = edit ? null : grpsOf(cur).at(-1);
-    const s = g.strat;
-    return {
-      prop: (g.prop || prev?.prop || 'seed') as Grp['prop'],
-      mother: parLabel(g.mother ?? prev?.mother ?? null),
-      name: g.name || '',
-      color: g.color ?? [0, 1, 2, 3, 4, 5].find((c) => !used.has(c)) ?? 0,
-      control: !!g.control,
-      lot: g.lot || '',
-      species: prev ? prev.species : g.species || '',
-      variety: prev ? prev.variety : g.variety || '',
-      p1: parLabel(g.p1 ?? null),
-      p2: parLabel(g.p2 ?? null),
-      medium: g.medium || '',
-      method: s?.method || 'none',
-      sStart: s?.start || '',
-      sDays: iv(s?.days),
-      sTemp: iv(s ? fromC(s.temp) : null),
-      pre: g.pre || '',
-      sow: prev ? prev.sow || '' : g.sow || '',
-      sown: iv(prev ? prev.sown : g.sown),
-      loc: prev ? prev.loc : g.loc || '',
-      notes: g.notes || '',
-    };
-  });
-  const set = (p: Partial<typeof f>) => setF((o) => ({ ...o, ...p }));
+  const groups = grpsOf(cur), prev = groups.at(-1);
+  const [prop, setProp] = useState<Grp['prop']>(prev?.prop || 'seed');
+  const [lotId, setLotId] = useState(prev?.lot && S.lot.get(prev.lot) && !S.lot.get(prev.lot)!.archived ? prev.lot : '');
+  const [mother, setMother] = useState(parLabel(prev?.mother ?? null));
+  const [count, setCount] = useState(iv(prev?.sown));
+  const [on, setOn] = useState(prev?.sow || today());
+  const [typed, setTyped] = useState<string | null>(null);
   const close = () => closeDialog(d);
   useEffect(() => {
     loadPicks(pickLabel);
     loadLots();
   }, []);
 
-  const pickLot = (id: string) => {
-    const l = S.lot.get(id);
-    const p: Partial<typeof f> = { lot: id };
-    if (l) {
-      if (!f.p1.trim() && l.p1) p.p1 = parLabel(l.p1);
-      if (!f.p2.trim() && l.p2) p.p2 = parLabel(l.p2);
-      if (f.method === 'none' && l.strat.method !== 'none') {
-        p.method = l.strat.method;
-        if (l.strat.days != null && !f.sDays) p.sDays = String(l.strat.days);
-        if (l.strat.temp != null && !f.sTemp) p.sTemp = iv(fromC(l.strat.temp));
-      }
-    }
-    set(p);
-  };
-
-  const cut = f.prop === 'cutting';
-  // Picking a tracked mother fills in the species, the way picking a seed lot does.
-  const pickMother = (text: string) => {
-    const p: Partial<typeof f> = { mother: text };
-    const m = picks.get(text.trim());
-    if (m) {
-      if (!f.species.trim()) p.species = m.species || m.grpSpecies;
-      if (!f.variety.trim()) p.variety = m.variety || (m.species ? '' : m.grpVariety);
-    }
-    set(p);
-  };
-
-  const lot = S.lot.get(f.lot);
-  let hint = '', over = false;
-  if (!lot) hint = [...S.lot.values()].some((l) => !l.archived) ? '' : 'No seed in inventory yet. Add the seed under Seeds first.';
-  else if (lot.unit !== 'seeds') hint = `This lot is counted in ${lot.unit}, so update its stock under Seeds after sowing.`;
-  else {
-    const avail = lot.onHand + (edit?.lot === lot.id ? edit.sown || 0 : 0), left = avail - (num(f.sown) || 0);
-    over = left < 0;
-    hint = left >= 0 ? `${fmtQty(left, 'seeds')} left in this lot after sowing.` : `That's ${-left} more than this lot has (${fmtQty(avail, 'seeds')}).`;
-  }
-
-  const changeUnit = (u: 'F' | 'C') => {
-    const v = num(f.sTemp);
-    if (v != null) set({ sTemp: String(convertShown(v, unit, u)) });
-    setUnit(u);
-  };
+  const cut = prop === 'cutting';
+  const lot = S.lot.get(lotId);
+  const haveSeed = [...S.lot.values()].some((l) => !l.archived);
+  const over = !cut && !!lot && lot.unit === 'seeds' && (num(count) || 0) > lot.onHand;
+  const taken = new Set(groups.map((g) => g.name.toLowerCase()));
+  const base = cut ? (picks.get(mother.trim())?.tag || mother.trim() ? `${picks.get(mother.trim())?.tag || mother.trim()} cuttings` : 'Cuttings') : lot?.species || '';
+  const name = typed ?? (base ? freeName(base, taken) : '');
 
   const submit = (ev: FormEvent) => {
     ev.preventDefault();
-    const lotDoc = cut ? undefined : S.lot.get(f.lot);
-    if (!cut && !lotDoc) return toast('Pick the seed lot this group is sown from.');
-    if (!cut && over) return toast("That's more seeds than the lot has.");
+    if (!name.trim()) return toast('Give the group a name.');
+    const used = new Set(groups.map((g) => g.color));
+    const now = stamp();
     const doc: Grp = {
-      ...(edit ?? { stock: null }),
-      id: edit?.id || uid(), exp: edit?.exp || cur, name: f.name.trim(), color: f.color, control: f.control,
-      // a seed group takes its names from its seed lot
-      species: lotDoc ? lotDoc.species : f.species.trim(), sci: lotDoc ? lotDoc.sci : '', variety: lotDoc ? lotDoc.variety : f.variety.trim(),
-      medium: f.medium.trim(),
-      strat: { method: f.method, start: f.sStart || null, days: num(f.sDays), temp: toC(num(f.sTemp)) },
-      pre: f.pre.trim(), sow: f.sow || null, sown: num(f.sown), loc: f.loc.trim(), notes: f.notes.trim(),
-      p1: parIn(f.p1, edit?.p1 ?? null, lotDoc?.p1 ?? null), p2: parIn(f.p2, edit?.p2 ?? null, lotDoc?.p2 ?? null),
-      lot: cut ? null : f.lot || null, lotLabel: cut ? '' : lotDoc ? lotName(lotDoc) : edit?.lotLabel || '',
-      prop: f.prop, mother: cut ? parIn(f.mother, edit?.mother ?? null) : null,
-      createdAt: edit?.createdAt || stamp(), updatedAt: stamp(),
+      id: uid(), exp: cur, name: name.trim(), color: [0, 1, 2, 3, 4, 5].find((c) => !used.has(c)) ?? 0, control: false,
+      species: '', sci: '', variety: '', medium: '', strat: { method: 'none', start: null, days: null, temp: null },
+      pre: '', sow: on || null, sown: num(count), loc: prev?.loc || '', notes: '', p1: null, p2: null,
+      lot: null, lotLabel: '', prop, mother: null, stock: null, createdAt: now, updatedAt: now,
     };
+    if (cut) {
+      const m = parIn(mother, prev?.mother ?? null);
+      if (!m) return toast('Pick or type the mother plant.');
+      doc.mother = m;
+      // a tracked mother names the plant; an untracked one keeps the last group's
+      const p = picks.get(mother.trim());
+      doc.species = p ? p.species || p.grpSpecies : prev?.prop === 'cutting' ? prev.species : '';
+      doc.variety = p ? p.variety || (p.species ? '' : p.grpVariety) : prev?.prop === 'cutting' ? prev.variety : '';
+    } else {
+      if (!lot) return toast('Pick the seed lot this group is sown from.');
+      if (over) return toast("That's more seeds than the lot has.");
+      Object.assign(doc, {
+        lot: lot.id, lotLabel: lotName(lot), species: lot.species, sci: lot.sci, variety: lot.variety, p1: lot.p1, p2: lot.p2,
+        strat: { method: lot.strat.method, start: null, days: lot.strat.days, temp: lot.strat.temp },
+      });
+    }
     put('grp', doc).then(() => {
       if (st.loaded.lot) loadLots();
       if (st.loaded.inv && cut) loadInv(); // the mother's list of cuttings
@@ -128,99 +80,40 @@ export function GroupDialog({ d }: { d: Extract<Dialog, { type: 'grp' }> }) {
   return (
     <Modal onClose={close}>
       <form onSubmit={submit}>
-        <h2>{edit ? 'Edit group' : 'New plant group'}</h2>
-        <div className="two">
-          <label>Group name<input required maxLength={80} value={f.name} onChange={(ev) => set({ name: ev.target.value })} /></label>
-          <label>Colour
-            <span className="sw">
-              {[0, 1, 2, 3, 4, 5].map((c) => (
-                <label key={c} style={{ '--c': `var(--s${c})` } as CSSProperties}>
-                  <input type="radio" name="gColor" checked={f.color === c} onChange={() => set({ color: c })} aria-label={`Colour ${c + 1}`} />
-                  <span />
-                </label>
-              ))}
-            </span>
-          </label>
-        </div>
-        <div className="two">
-          <label>Grown from
-            <select value={f.prop} onChange={(ev) => set({ prop: ev.target.value as Grp['prop'] })}>
-              <option value="seed">Seed</option>
-              <option value="cutting">Cuttings from a mother plant</option>
-            </select>
-          </label>
-          <label className="chk" style={{ alignSelf: 'end' }}><input type="checkbox" checked={f.control} onChange={(ev) => set({ control: ev.target.checked })} /> This is the control group</label>
+        <h2>New plant group</h2>
+        <div className="seg" role="radiogroup" aria-label="Grown from">
+          <label><input type="radio" name="prop" checked={!cut} onChange={() => setProp('seed')} /><span>Seed</span></label>
+          <label><input type="radio" name="prop" checked={cut} onChange={() => setProp('cutting')} /><span>Cuttings</span></label>
         </div>
         {cut ? (
           <>
-            <label>Mother plant
-              <input list="motherPicks" autoComplete="off" value={f.mother} onChange={(ev) => pickMother(ev.target.value)} />
-            </label>
+            <label>Mother plant<input required list="motherPicks" autoComplete="off" value={mother} onChange={(ev) => setMother(ev.target.value)} /></label>
             <MotherPicks />
-            <p className="hint" style={{ marginTop: -6 }}>Pick a tracked plant to link the cuttings to it, or type a name, such as a friend's plant.</p>
           </>
-        ) : (
-          <>
-            <label>Seed lot from inventory
-              <select required value={f.lot} onChange={(ev) => pickLot(ev.target.value)}>
-                <LotOptions required current={f.lot || null} label={edit?.lotLabel} />
-              </select>
-            </label>
-            {lot && (
-              <p className="sp" style={{ marginTop: -6 }}>
-                {[lot.species, lot.variety].filter(Boolean).join(' · ')}{lot.sci && <> · <i>{lot.sci}</i></>}
-              </p>
-            )}
-            <p className={`hint${over ? ' stale' : ''}`} style={{ marginTop: -6 }}>
-              {hint}{!lot && hint && <> <a href="#seeds">Go to Seeds</a></>}
-            </p>
-          </>
-        )}
-        {cut && (
-          <div className="two">
-            <label>Common name<input list="sug-species" autoComplete="off" value={f.species} onChange={(ev) => set({ species: ev.target.value })} /></label>
-            <label>Variety<input list="sug-variety" autoComplete="off" value={f.variety} onChange={(ev) => set({ variety: ev.target.value })} /></label>
-          </div>
-        )}
-        {!cut && <fieldset>
-          <legend>Parents, for a hybrid seed lot</legend>
-          <div className="two">
-            <label>Parent 1 (seed)<input list="plantPicks" autoComplete="off" value={f.p1} onChange={(ev) => set({ p1: ev.target.value })} /></label>
-            <label>Parent 2 (pollen)<input list="plantPicks" autoComplete="off" value={f.p2} onChange={(ev) => set({ p2: ev.target.value })} /></label>
-          </div>
-          <p className="hint">Pick a tracked plant from any grow to link the lineage, or type a name such as Cherokee Purple. Leave both empty if this lot is not a cross.</p>
-        </fieldset>}
-        <PlantPicks />
-        <label>Planting medium<input list="sug-media" autoComplete="off" value={f.medium} onChange={(ev) => set({ medium: ev.target.value })} /></label>
-        <Suggest species={f.species} />
-        {!cut && <fieldset>
-          <legend>Stratification{' '}
-            <select aria-label="Temperature unit" value={unit} onChange={(ev) => changeUnit(ev.target.value as 'F' | 'C')}>
-              <option value="F">°F</option><option value="C">°C</option>
+        ) : haveSeed || lot ? (
+          <label>Seed lot
+            <select required value={lotId} onChange={(ev) => setLotId(ev.target.value)}>
+              <LotOptions required current={lotId || null} />
             </select>
-          </legend>
-          <div className="two">
-            <label>Method<select value={f.method} onChange={(ev) => set({ method: ev.target.value })}>{METHOD_OPTIONS}</select></label>
-            <label>Started<input type="date" value={f.sStart} onChange={(ev) => set({ sStart: ev.target.value })} /></label>
-          </div>
-          <div className="two">
-            <label>Length (days)<input type="number" min={0} inputMode="numeric" value={f.sDays} onChange={(ev) => set({ sDays: ev.target.value })} /></label>
-            <label>Temperature (°{unit})<input type="number" step="0.1" inputMode="decimal" value={f.sTemp} onChange={(ev) => set({ sTemp: ev.target.value })} /></label>
-          </div>
-        </fieldset>}
-        <label>{cut ? 'Rooting treatment' : 'Other pretreatment'}
-          <input value={f.pre} onChange={(ev) => set({ pre: ev.target.value })} />
-        </label>
+          </label>
+        ) : (
+          <p className="hint stale">No seed in inventory yet. Add the seed under <a href="#seeds">Seeds</a> first.</p>
+        )}
         <div className="two">
-          <label>{cut ? 'Cuttings taken on' : 'Sown / into germination conditions'}<input type="date" value={f.sow} onChange={(ev) => set({ sow: ev.target.value })} /></label>
-          <label>{cut ? 'Cuttings taken' : 'Seeds sown'}<input type="number" min={0} inputMode="numeric" value={f.sown} onChange={(ev) => set({ sown: ev.target.value })} /></label>
+          <label>{cut ? 'Cuttings taken' : 'Seeds sown'}<input type="number" min={0} inputMode="numeric" value={count} onChange={(ev) => setCount(ev.target.value)} /></label>
+          <label>{cut ? 'Taken on' : 'Sown on'}<input type="date" required value={on} onChange={(ev) => setOn(ev.target.value)} /></label>
         </div>
-        <label>Location and conditions<input list="sug-loc" autoComplete="off" value={f.loc} onChange={(ev) => set({ loc: ev.target.value })} /></label>
-        <label>Notes<textarea rows={2} value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} /></label>
+        {lot && !cut && lot.unit === 'seeds' && (
+          <p className={`hint${over ? ' stale' : ''}`} style={{ marginTop: -6 }}>
+            {over ? `That's more than the lot has (${fmtQty(lot.onHand, 'seeds')}).` : `${fmtQty(lot.onHand - (num(count) || 0), 'seeds')} left in the lot after sowing.`}
+          </p>
+        )}
+        <label>Group name<input required maxLength={80} value={name} placeholder={cut ? '' : 'Named after the seed you pick'}
+          onChange={(ev) => setTyped(ev.target.value)} /></label>
+        <p className="hint">Stratification, medium, treatment, colour and the rest go on the group's card.</p>
         <footer>
-          {edit && <button type="button" className="ghost danger" onClick={() => { close(); deleteGrp(edit); }}>Delete group</button>}
           <button type="button" onClick={close}>Cancel</button>
-          <button className="pri" type="submit">Save</button>
+          <button className="pri" type="submit" disabled={!cut && !haveSeed && !lot}>Add group</button>
         </footer>
       </form>
     </Modal>
