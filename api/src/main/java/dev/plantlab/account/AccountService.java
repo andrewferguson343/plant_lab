@@ -133,6 +133,9 @@ public class AccountService {
 		out.put("tasks", jdbc.sql("""
 				SELECT id, title, due_on, experiment_id, notes, done_at FROM task WHERE owner_id = :owner ORDER BY due_on
 				""").param("owner", owner).query().listOfRows());
+		out.put("lists", jdbc.sql("""
+				SELECT kind, value, hidden FROM pick_value WHERE owner_id = :owner ORDER BY kind, position
+				""").param("owner", owner).query().listOfRows());
 		List<Map<String, Object>> pics = jdbc.sql("""
 				SELECT id, content_type, size_bytes, created_at FROM photo WHERE owner_id = :owner ORDER BY created_at
 				""").param("owner", owner).query().listOfRows();

@@ -12,7 +12,8 @@ import dev.plantlab.user.Me;
 /**
  * Quick picks for free-text fields, from everything already entered: species, varieties, media,
  * locations and so on. Values that differ only in case or spacing count as one, spelled the most
- * common way, and the most used come first.
+ * common way, and the most used come first. Fields with a managed list ({@link PickLists}) offer
+ * its kept values first and leave out hidden ones.
  */
 @RestController
 class SuggestionController {
@@ -25,15 +26,18 @@ class SuggestionController {
 	}
 
 	record Suggestions(List<String> species, List<String> scientific, List<Name> names, List<Variety> varieties, List<String> media, List<String> locations,
-			List<String> storage, List<String> suppliers, List<String> origins) {
+			List<String> storage, List<String> suppliers, List<String> origins, List<String> pretreatments) {
 	}
 
 	private static final int LIMIT = 500;
 
 	private final JdbcClient jdbc;
 
-	SuggestionController(JdbcClient jdbc) {
+	private final PickLists lists;
+
+	SuggestionController(JdbcClient jdbc, PickLists lists) {
 		this.jdbc = jdbc;
+		this.lists = lists;
 	}
 
 	@GetMapping("/api/suggestions")
@@ -44,26 +48,16 @@ class SuggestionController {
 				values(owner, "SELECT scientific_name FROM seed_lot WHERE owner_id = :owner UNION ALL SELECT scientific_name FROM treatment_group WHERE owner_id = :owner"),
 				names(owner),
 				varieties(owner),
-				values(owner, "SELECT medium FROM treatment_group WHERE owner_id = :owner"),
-				values(owner, "SELECT location FROM plant WHERE owner_id = :owner UNION ALL SELECT location FROM treatment_group WHERE owner_id = :owner UNION ALL SELECT location FROM stock WHERE owner_id = :owner"),
-				values(owner, "SELECT storage FROM seed_lot WHERE owner_id = :owner"),
-				values(owner, "SELECT source FROM seed_lot WHERE owner_id = :owner"),
-				values(owner, "SELECT source FROM plant WHERE owner_id = :owner"));
+				lists.suggestions(owner, "media"),
+				lists.suggestions(owner, "locations"),
+				lists.suggestions(owner, "storage"),
+				lists.suggestions(owner, "suppliers"),
+				lists.suggestions(owner, "origins"),
+				lists.suggestions(owner, "pretreatments"));
 	}
 
-	/** Distinct values of the single column {@code union} selects. */
 	private List<String> values(UUID owner, String union) {
-		return jdbc.sql("""
-				SELECT mode() WITHIN GROUP (ORDER BY v) AS v
-				FROM (SELECT trim(x) AS v FROM (%s) AS u(x)) AS t
-				WHERE v <> ''
-				GROUP BY lower(v)
-				ORDER BY count(*) DESC, lower(v)
-				LIMIT %d
-				""".formatted(union, LIMIT))
-			.param("owner", owner)
-			.query(String.class)
-			.list();
+		return lists.history(owner, union);
 	}
 
 	private List<Name> names(UUID owner) {

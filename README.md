@@ -155,7 +155,9 @@ client-generated UUIDs and need an `X-Client` header (CSRF guard). Errors are RF
 | GET | `/api/lineage/{type}/{id}` | family tree: provenance and descendants of a `lot`, `grp`, `plant`, `stock` line or `exp` |
 | GET | `/api/calendar?today=&days=` | tasks, weekly log reminders for running grows, and grow, sowing and stratification dates; overdue first |
 | PUT / DELETE | `/api/tasks/{id}` | a planned task: `title`, `dueOn`, optional `experimentId`, `notes`, `done` |
-| GET | `/api/suggestions` | quick picks for free-text fields (common and scientific names, varieties, media, locations, …) from everything entered so far, plus common → scientific name pairs |
+| GET | `/api/suggestions` | quick picks for free-text fields (common and scientific names, varieties, media, treatments, locations, …): kept list values first, then everything entered so far minus hidden ones, plus common → scientific name pairs |
+| GET | `/api/lists` | the managed lists (media, pretreatments, suppliers, origins, locations, storage): kept, hidden, entered-only and starter values for each |
+| PUT | `/api/lists/{kind}` | replace a list's `kept` (in order) and `hidden` values; up to 300 values of 300 characters |
 | GET | `/api/session` | the signed-in `user` (or null), `canEdit`, and the `signIn` options (links) when signed out |
 | GET | `/oauth2/authorization/{google,github}` | starts signing in with that provider |
 | POST | `/api/logout` | signs out (204) |

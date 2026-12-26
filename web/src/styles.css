@@ -411,3 +411,20 @@ fieldset.danger-zone legend{color:var(--warn)}
 button.danger-bg{background:var(--warn);color:var(--bg);border-color:transparent}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .top button.yours{min-height:36px;padding:0 14px;color:var(--band-ink);border:1px solid #ffffff40;background:transparent}
+/* lists screen */
+.lists h3{font-size:16px;margin-bottom:2px}
+.lists section{display:grid;gap:8px}
+.lists .addrow{display:flex;gap:8px;padding:0}
+.lists .addrow input{flex:1;min-width:0}
+.plist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.plist li{display:flex;align-items:center;gap:2px;padding:2px 4px 2px 14px;min-height:44px}
+.plist li+li{border-top:1px solid var(--line)}
+.plist span{flex:1;overflow-wrap:anywhere}
+.plist button{min-width:40px;padding:0 8px;font-size:17px}
+.plist button:disabled{opacity:.3}
+.pchips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.pchips li{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+.pchips button{min-height:36px;border:0;border-radius:0;background:transparent;font-size:14px;padding:0 12px}
+.pchips button.keep{font-weight:600}
+.pchips button.hide{color:var(--mut);font-weight:500;border-left:1px solid var(--line)}
+.pchips li.off span{display:flex;align-items:center;padding:0 12px;font-size:14px;color:var(--mut);text-decoration:line-through}

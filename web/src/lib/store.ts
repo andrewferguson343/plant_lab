@@ -419,8 +419,9 @@ export interface Suggestions {
   storage: string[];
   suppliers: string[];
   origins: string[];
+  pretreatments: string[];
 }
-export let sug: Suggestions = { species: [], scientific: [], names: [], varieties: [], media: [], locations: [], storage: [], suppliers: [], origins: [] };
+export let sug: Suggestions = { species: [], scientific: [], names: [], varieties: [], media: [], locations: [], storage: [], suppliers: [], origins: [], pretreatments: [] };
 /** The scientific name used before with this common name, if any. */
 export const sciFor = (common: string) => sug.names.find((n) => n.common.toLowerCase() === common.trim().toLowerCase())?.scientific || '';
 
@@ -446,6 +447,7 @@ export type Dialog =
   | { type: 'export' }
   | { type: 'account' }
   | { type: 'theme' }
+  | { type: 'lists'; kind?: 'media' | 'pretreatments' | 'suppliers' | 'origins' | 'locations' | 'storage' }
   | { type: 'report' }
   | { type: 'photo'; id: string };
 

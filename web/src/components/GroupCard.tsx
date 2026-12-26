@@ -44,7 +44,7 @@ export function GroupCard({ g, s }: { g: Grp; s: GStats }) {
       case 'sown': return cut ? <TakenEd g={g} done={done} /> : <SownEd g={g} done={done} />;
       case 'strat': return <StratEd g={g} done={done} />;
       case 'medium': return <TextEd g={g} done={done} k="medium" label="Planting medium" list="sug-media" />;
-      case 'pre': return <TextEd g={g} done={done} k="pre" label={cut ? 'Rooting treatment' : 'Pretreatment'} />;
+      case 'pre': return <TextEd g={g} done={done} k="pre" label={cut ? 'Rooting treatment' : 'Pretreatment'} list="sug-pre" />;
       case 'loc': return <TextEd g={g} done={done} k="loc" label="Location and conditions" list="sug-loc" />;
       case 'notes': return <NotesEd g={g} done={done} />;
       case 'par': return <ParentsEd g={g} done={done} />;

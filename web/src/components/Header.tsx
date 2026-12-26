@@ -58,6 +58,7 @@ export function Header({ view, cur }: { view: View; cur: string | null }) {
         <Menu className="ghost acct" label="Account" text={(st.user.name || st.user.email || '?').trim().charAt(0).toUpperCase()}
           items={[
             { label: 'Account and sharing', onClick: () => openDialog({ type: 'account' }) },
+            { label: 'Lists', onClick: () => openDialog({ type: 'lists' }) },
             { label: 'Theme', onClick: () => openDialog({ type: 'theme' }) },
             ...(st.user.admin ? [{ label: 'Admin', href: '#admin' }] : []),
             { label: 'Download my data', href: '/api/account/export' },
